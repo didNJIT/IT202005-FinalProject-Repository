@@ -42,6 +42,9 @@ public class NPCChat : MonoBehaviour
     [Tooltip("Off = always use the scripted fallback lines (handy for testing or for a grader with no internet).")]
     public bool useAI = true;
     public LLMProvider provider = LLMProvider.Gemini;
+    [Tooltip("Only for Provider = Gemini Proxy: your Cloudflare Worker URL, e.g. https://deliverance-npc.yourname.workers.dev " +
+             "(the Worker holds the key and fixes the model, so this works in web builds).")]
+    public string proxyUrl = "";
     [Tooltip("Free-tier Gemini model. Change it here if Google renames or retires it.")]
     public string geminiModel = "gemini-3.8-flash";
     [Tooltip("Cheap, fast OpenAI model (needs paid credits).")]
@@ -91,6 +94,10 @@ public class NPCChat : MonoBehaviour
     // Only one NPC can be chatting or showing the prompt at a time.
     static NPCChat activeChat;
     static NPCChat promptOwner;
+
+    /// <summary>True while any NPC chat window is open. Other scripts can check this
+    /// (e.g. "if (NPCChat.IsChatting) return;") to ignore key presses during a chat.</summary>
+    public static bool IsChatting => activeChat != null;
 
     readonly List<ChatMessage> history = new List<ChatMessage>();
     Transform player;
@@ -231,14 +238,28 @@ public class NPCChat : MonoBehaviour
         if (chatPanel != null) chatPanel.SetActive(false);
         if (inRange) ShowPrompt();
 
-        foreach (var b in disableWhileChatting)
-            if (b != null) b.enabled = true;
+        // Turn the player's scripts back on one frame later, so the Escape press that closed
+        // the chat isn't also seen by the pause menu (or anything else listening for keys).
+        if (isActiveAndEnabled) StartCoroutine(ReenableNextFrame());
+        else ReenableScripts();
 
         if (agent != null && agent.isOnNavMesh) agent.isStopped = agentWasStopped;
 
         // StarterAssets expects a locked, hidden cursor during play.
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
+    }
+
+    IEnumerator ReenableNextFrame()
+    {
+        yield return null;
+        if (!isOpen) ReenableScripts(); // skip if the chat was reopened in the meantime
+    }
+
+    void ReenableScripts()
+    {
+        foreach (var b in disableWhileChatting)
+            if (b != null) b.enabled = true;
     }
 
     IEnumerator FocusInputNextFrame()
@@ -293,7 +314,7 @@ public class NPCChat : MonoBehaviour
             StartCoroutine(FallbackAfterDelay(null));
             return;
         }
-        if (LLMClient.GetApiKey(provider) == null)
+        if (provider != LLMProvider.GeminiProxy && LLMClient.GetApiKey(provider) == null)
         {
             StartCoroutine(FallbackAfterDelay(
                 $"No API key for {provider}. {LLMClient.LastKeyProblem}"));
@@ -301,12 +322,12 @@ public class NPCChat : MonoBehaviour
         }
 
         string model =
-            provider == LLMProvider.Gemini ? geminiModel :
+            provider == LLMProvider.Gemini || provider == LLMProvider.GeminiProxy ? geminiModel :
             provider == LLMProvider.OpenAI ? openAIModel : claudeModel;
         StartCoroutine(LLMClient.SendChat(
             provider, model, BuildSystemPrompt(), history,
             maxReplyTokens, requestTimeoutSeconds,
-            OnReply, OnError));
+            OnReply, OnError, proxyUrl));
     }
 
     void OnReply(string reply)

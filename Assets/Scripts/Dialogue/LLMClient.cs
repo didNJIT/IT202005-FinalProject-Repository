@@ -6,8 +6,11 @@ using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
 
-/// <summary>Which AI service to talk to. Pick it on the NPCChat component in the Inspector.</summary>
-public enum LLMProvider { Gemini, OpenAI, Claude }
+/// <summary>
+/// Which AI service to talk to. Pick it on the NPCChat component in the Inspector.
+/// GeminiProxy = your own Cloudflare Worker that holds the key (needed for WebGL / web builds).
+/// </summary>
+public enum LLMProvider { Gemini, OpenAI, Claude, GeminiProxy }
 
 /// <summary>One line of the conversation. role is "user" (the player) or "assistant" (the NPC).</summary>
 [Serializable]
@@ -213,24 +216,39 @@ public static class LLMClient
         int maxTokens,
         int timeoutSeconds,
         Action<string> onSuccess,
-        Action<string> onError)
+        Action<string> onError,
+        string proxyUrl = null)
     {
-        string apiKey = GetApiKey(provider);
-        if (apiKey == null)
+        string apiKey = null;
+        if (provider == LLMProvider.GeminiProxy)
         {
-            onError?.Invoke($"No API key for {provider}. See SETUP.md.");
-            yield break;
+            // The proxy holds the key, so the game never needs one (and never reads the Secrets folder).
+            if (string.IsNullOrWhiteSpace(proxyUrl))
+            {
+                onError?.Invoke("Provider is Gemini Proxy but Proxy Url is empty. Paste your Worker URL on the NPC.");
+                yield break;
+            }
+        }
+        else
+        {
+            apiKey = GetApiKey(provider);
+            if (apiKey == null)
+            {
+                onError?.Invoke($"No API key for {provider}. {LastKeyProblem}");
+                yield break;
+            }
         }
 
         string url;
         string json;
 
-        if (provider == LLMProvider.Gemini)
+        if (provider == LLMProvider.Gemini || provider == LLMProvider.GeminiProxy)
         {
             // Gemini (OpenAI-compatible format) takes the system prompt as the first message.
+            // The proxy accepts the same body and forwards it with the key added.
             var messages = new List<ChatMessage> { new ChatMessage("system", systemPrompt) };
             messages.AddRange(history);
-            url = GeminiUrl;
+            url = provider == LLMProvider.GeminiProxy ? proxyUrl.Trim() : GeminiUrl;
             json = JsonUtility.ToJson(new GeminiRequest
             {
                 model = model,
@@ -271,10 +289,16 @@ public static class LLMClient
         {
             request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(json));
             request.downloadHandler = new DownloadHandlerBuffer();
-            request.timeout = timeoutSeconds;
+#if !UNITY_WEBGL || UNITY_EDITOR
+            request.timeout = timeoutSeconds; // not supported in WebGL builds; the browser handles it
+#endif
             request.SetRequestHeader("Content-Type", "application/json");
 
-            if (provider != LLMProvider.Claude) // Gemini and OpenAI use the same header
+            if (provider == LLMProvider.GeminiProxy)
+            {
+                // No key: the Worker adds it on the server.
+            }
+            else if (provider != LLMProvider.Claude) // Gemini and OpenAI use the same header
             {
                 request.SetRequestHeader("Authorization", "Bearer " + apiKey);
             }
@@ -345,7 +369,7 @@ public static class LLMClient
         string hint;
         switch (code)
         {
-            case 0:   hint = "No connection (offline, firewall, or timeout)."; break;
+            case 0:   hint = "No connection (offline, firewall, timeout, or blocked by the browser's CORS rules)."; break;
             case 400: hint = "Bad request (often a wrong model name or setting)."; break;
             case 401: hint = "API key is wrong or was revoked."; break;
             case 403: hint = "This key is not allowed to use this model."; break;

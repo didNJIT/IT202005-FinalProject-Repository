@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 // Put this on PlayerArmature (next to RockThrower).
 // Press G to throw a Holy Water Flask toward the crosshair.
 // Limited flasks + a cooldown. Refill at the church font (HolyFont.cs) or, later, Martha's shop.
-public class HolyWaterThrower : MonoBehaviour
+public class HolyWaterThrower : MonoBehaviour, IHolyWaterReceiver
 {
     [Header("Prefab & aiming")]
     [Tooltip("The HolyWaterFlask prefab (needs a Rigidbody + HolyWaterFlask script).")]
@@ -95,6 +95,9 @@ public class HolyWaterThrower : MonoBehaviour
         Flasks = Mathf.Min(Flasks + amount, maxFlasks);
         return true;
     }
+
+    // Called by Fidelis when you pet him (see FidelisCompanion / IHolyWaterReceiver).
+    public bool TryAddHolyWater(int amount) => AddFlasks(amount);
 
     void OnGUI()
     {
