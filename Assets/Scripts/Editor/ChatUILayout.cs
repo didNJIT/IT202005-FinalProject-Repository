@@ -12,7 +12,7 @@ using UnityEngine.UI;
 /// - ChatPanel: a dark box across the bottom of the screen with a small drop shadow
 /// - NpcText: fills the top of the box, shrinks its font to fit long replies
 /// - PlayerInput: a wide, taller typing bar along the bottom of the box
-/// - LeaveHint: a small "[Esc] Leave" label in the top-right corner of the box (created if missing)
+/// - LeaveHint: a small "[Tab] Leave" label in the top-right corner of the box (created if missing)
 /// - InteractPrompt: "Press E to talk..." centered near the bottom of the screen
 ///
 /// Everything can be undone with Cmd+Z / Ctrl+Z, and tweaked by hand afterwards.
@@ -88,7 +88,7 @@ public static class ChatUILayout
             placeholder.alignment = TextAlignmentOptions.MidlineLeft;
         }
 
-        // ---- LeaveHint: small "[Esc] Leave" in the top-right corner of the box ----
+        // ---- LeaveHint: small "[Tab] Leave" in the top-right corner of the box ----
         var hint = Find<TextMeshProUGUI>("LeaveHint");
         if (hint == null)
         {
@@ -98,10 +98,10 @@ public static class ChatUILayout
             go.transform.SetParent(panel, false);
             hint = go.GetComponent<TextMeshProUGUI>();
         }
-        SetRect(hint.rectTransform, new Vector2(0.7f, 0.82f), new Vector2(1f, 1f),
+        SetRect(hint.rectTransform, new Vector2(0.6f, 0.82f), new Vector2(1f, 1f),
                 new Vector2(0f, 0f), new Vector2(-16f, -8f));
         Undo.RecordObject(hint, UndoName);
-        hint.text = "[Esc] Leave";
+        hint.text = "Press Tab to stop talking";
         hint.fontSize = 18f;
         hint.enableAutoSizing = false;
         hint.alignment = TextAlignmentOptions.TopRight;
@@ -110,7 +110,7 @@ public static class ChatUILayout
 
         // Keep the priest's text from running under the hint.
         Undo.RecordObject(npcText.rectTransform, UndoName);
-        npcText.rectTransform.offsetMax = new Vector2(-150f, -14f);
+        npcText.rectTransform.offsetMax = new Vector2(-230f, -14f);
 
         // ---- InteractPrompt: centered just above the bottom edge ----
         if (prompt != null)

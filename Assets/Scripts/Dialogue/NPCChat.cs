@@ -8,7 +8,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Lets the player talk to an NPC in their own words.
-/// Walk up to the NPC, press E, type, press Enter. Escape closes the chat.
+/// Walk up to the NPC, press E, type, press Enter. Tab closes the chat (Close Key).
 ///
 /// Replies come from OpenAI or Claude (see LLMClient). If there is no key, no internet,
 /// or the request fails, the NPC says one of its scripted fallback lines instead,
@@ -68,6 +68,8 @@ public class NPCChat : MonoBehaviour
     public string playerTag = "Player";
     public float talkDistance = 2.5f;
     public Key interactKey = Key.E;
+    [Tooltip("Leaves the conversation. Tab by default, because Escape exits fullscreen / mouse lock in web builds.")]
+    public Key closeKey = Key.Tab;
     [Tooltip("Turn the NPC to face the player when the chat opens.")]
     public bool facePlayer = true;
 
@@ -84,6 +86,10 @@ public class NPCChat : MonoBehaviour
     public TMP_InputField playerInput;
     [Tooltip("Optional Send button.")]
     public Button sendButton;
+    [Tooltip("Small hint shown in the chat box. Leave empty: it finds (or creates) a \"LeaveHint\" text inside the Chat Panel.")]
+    public TMP_Text leaveHint;
+    [Tooltip("{key} is replaced with the Close Key.")]
+    public string leaveHintText = "Press {key} to stop talking";
 
     [Header("Player")]
     [Tooltip("Scripts to switch off while typing, e.g. ThirdPersonController, PlayerCombat, CastOut, ProjectileThrower.")]
@@ -149,7 +155,7 @@ public class NPCChat : MonoBehaviour
         if (!isOpen && inRange && activeChat == null && promptOwner == this
             && keyboard[interactKey].wasPressedThisFrame)
             Open();
-        else if (isOpen && keyboard.escapeKey.wasPressedThisFrame)
+        else if (isOpen && keyboard[closeKey].wasPressedThisFrame)
             Close();
     }
 
@@ -216,6 +222,8 @@ public class NPCChat : MonoBehaviour
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
 
+        ShowLeaveHint();
+
         if (!rememberBetweenVisits) history.Clear();
         if (playerLastLineText != null) playerLastLineText.text = "";
         if (npcText != null)
@@ -238,7 +246,7 @@ public class NPCChat : MonoBehaviour
         if (chatPanel != null) chatPanel.SetActive(false);
         if (inRange) ShowPrompt();
 
-        // Turn the player's scripts back on one frame later, so the Escape press that closed
+        // Turn the player's scripts back on one frame later, so the key press that closed
         // the chat isn't also seen by the pause menu (or anything else listening for keys).
         if (isActiveAndEnabled) StartCoroutine(ReenableNextFrame());
         else ReenableScripts();
@@ -248,6 +256,40 @@ public class NPCChat : MonoBehaviour
         // StarterAssets expects a locked, hidden cursor during play.
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
+    }
+
+    // "Press Tab to stop talking" in the top-right corner of the chat box.
+    void ShowLeaveHint()
+    {
+        if (leaveHint == null && chatPanel != null)
+        {
+            foreach (var t in chatPanel.GetComponentsInChildren<TMP_Text>(true))
+                if (t.name == "LeaveHint") { leaveHint = t; break; }
+
+            if (leaveHint == null)
+            {
+                var go = new GameObject("LeaveHint", typeof(RectTransform));
+                go.layer = chatPanel.layer;
+                go.transform.SetParent(chatPanel.transform, false);
+                var rt = (RectTransform)go.transform;
+                rt.anchorMin = new Vector2(0.6f, 0.82f);
+                rt.anchorMax = new Vector2(1f, 1f);
+                rt.offsetMin = Vector2.zero;
+                rt.offsetMax = new Vector2(-16f, -8f);
+                var text = go.AddComponent<TextMeshProUGUI>();
+                text.fontSize = 18f;
+                text.alignment = TextAlignmentOptions.TopRight;
+                text.color = new Color(1f, 1f, 1f, 0.7f);
+                text.raycastTarget = false;
+                leaveHint = text;
+            }
+        }
+
+        if (leaveHint != null)
+        {
+            leaveHint.text = leaveHintText.Replace("{key}", closeKey.ToString());
+            leaveHint.gameObject.SetActive(true);
+        }
     }
 
     IEnumerator ReenableNextFrame()

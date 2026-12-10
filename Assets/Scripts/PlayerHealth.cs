@@ -69,6 +69,7 @@ public class PlayerHealth : MonoBehaviour
     void OnGUI()
     {
         if (!showBar) return;
+        HudScale.Begin();
         if (white == null) white = Texture2D.whiteTexture;
 
         Rect back = new Rect(20, 50, 240, 22);
@@ -82,5 +83,7 @@ public class PlayerHealth : MonoBehaviour
         var style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
         style.normal.textColor = Color.white;
         GUI.Label(back, $"Health {Mathf.CeilToInt(Current)}/{Mathf.CeilToInt(maxHealth)}", style);
+        HudScale.End();
     }
+    
 }

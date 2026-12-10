@@ -102,7 +102,11 @@ public class HolyWaterThrower : MonoBehaviour, IHolyWaterReceiver
     void OnGUI()
     {
         if (!showDebugCount) return;
+        HudScale.Begin();   // keeps the counter the same size in the Editor and the web build
         string cd = Time.time < nextThrowTime ? $"  (cooldown {nextThrowTime - Time.time:0.0}s)" : "";
-        GUI.Label(new Rect(20, 20, 400, 30), $"Holy Water: {Flasks}/{maxFlasks}{cd}");
+        var style = new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold };
+        style.normal.textColor = Color.white;
+        GUI.Label(new Rect(20, 20, 400, 30), $"Holy Water: {Flasks}/{maxFlasks}{cd}", style);
+        HudScale.End();
     }
 }

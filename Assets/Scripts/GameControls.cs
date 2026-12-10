@@ -12,11 +12,15 @@ public static class GameControls
         ("Shift",       "Sprint"),
         ("Space",       "Jump"),
         ("Left Click",  "Sword attack"),
+        ("Right Click", "place rock"),
         ("F",           "Throw a rock"),
+        ("z",           "Dodge"),
         ("Q",           "Throw holy water (3 flasks)"),
         ("E",           "Talk / interact / refill holy water"),
         ("Esc",         "Pause"),
         ("R (hold)",    "Pray"),
+        ("Tab",         "Leave conversation"),
+        ("P",           "Pause (alternate)"),
 
         // Coming later (uncomment as you build them):
         // ("Right Click", "Raise shield"),

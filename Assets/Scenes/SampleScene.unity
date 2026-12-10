@@ -1104,6 +1104,7 @@ MonoBehaviour:
   playerTag: Player
   talkDistance: 2.5
   interactKey: 19
+  closeKey: 3
   facePlayer: 1
   interactPrompt: {fileID: 1952833501}
   chatPanel: {fileID: 239965726}
@@ -1111,6 +1112,8 @@ MonoBehaviour:
   playerLastLineText: {fileID: 0}
   playerInput: {fileID: 2013262728}
   sendButton: {fileID: 0}
+  leaveHint: {fileID: 0}
+  leaveHintText: Press {key} to stop talking
   disableWhileChatting:
   - {fileID: 633329909}
   - {fileID: 633329912}
@@ -2660,6 +2663,7 @@ MonoBehaviour:
   playerTag: Player
   talkDistance: 2.5
   interactKey: 19
+  closeKey: 3
   facePlayer: 1
   interactPrompt: {fileID: 1952833501}
   chatPanel: {fileID: 239965726}
@@ -2667,6 +2671,8 @@ MonoBehaviour:
   playerLastLineText: {fileID: 0}
   playerInput: {fileID: 2013262728}
   sendButton: {fileID: 0}
+  leaveHint: {fileID: 0}
+  leaveHintText: Press {key} to stop talking
   disableWhileChatting:
   - {fileID: 633329909}
   - {fileID: 633329912}
@@ -5364,6 +5370,7 @@ MonoBehaviour:
   playerTag: Player
   talkDistance: 2.5
   interactKey: 19
+  closeKey: 3
   facePlayer: 1
   interactPrompt: {fileID: 1952833501}
   chatPanel: {fileID: 239965726}
@@ -5371,6 +5378,8 @@ MonoBehaviour:
   playerLastLineText: {fileID: 0}
   playerInput: {fileID: 2013262728}
   sendButton: {fileID: 0}
+  leaveHint: {fileID: 0}
+  leaveHintText: Press {key} to stop talking
   disableWhileChatting:
   - {fileID: 633329909}
   - {fileID: 633329912}
@@ -11387,7 +11396,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -581.1, y: 377.2}
+  m_AnchoredPosition: {x: 561.6, y: 557.7}
   m_SizeDelta: {x: 200, y: 50}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1914610617
@@ -11754,6 +11763,7 @@ MonoBehaviour:
   playerTag: Player
   talkDistance: 2.5
   interactKey: 19
+  closeKey: 3
   facePlayer: 1
   interactPrompt: {fileID: 1952833501}
   chatPanel: {fileID: 239965726}
@@ -11761,6 +11771,8 @@ MonoBehaviour:
   playerLastLineText: {fileID: 0}
   playerInput: {fileID: 2013262728}
   sendButton: {fileID: 0}
+  leaveHint: {fileID: 0}
+  leaveHintText: Press {key} to stop talking
   disableWhileChatting:
   - {fileID: 633329909}
   - {fileID: 633329912}
@@ -11827,7 +11839,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4416926081852918490, guid: 64dce48905ffd9b4293e595fa6941544, type: 3}
       propertyPath: SprintSpeed
-      value: 15
+      value: 10
       objectReference: {fileID: 0}
     - target: {fileID: 4416926081852918490, guid: 64dce48905ffd9b4293e595fa6941544, type: 3}
       propertyPath: _terminalVelocity
