@@ -12,3 +12,4 @@
 *.slnx
 mono_crash.*
 .DS_Store
+Secrets/
