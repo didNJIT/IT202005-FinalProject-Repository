@@ -6,13 +6,8 @@ using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
 
-/// <summary>
-/// Which AI service to talk to. Pick it on the NPCChat component in the Inspector.
-/// GeminiProxy = your own Cloudflare Worker that holds the key (needed for WebGL / web builds).
-/// </summary>
 public enum LLMProvider { Gemini, OpenAI, Claude, GeminiProxy }
 
-/// <summary>One line of the conversation. role is "user" (the player) or "assistant" (the NPC).</summary>
 [Serializable]
 public class ChatMessage
 {
@@ -23,14 +18,6 @@ public class ChatMessage
     public ChatMessage(string role, string content) { this.role = role; this.content = content; }
 }
 
-/// <summary>
-/// Sends a conversation to OpenAI or Claude and hands back the NPC's reply.
-/// Usage: StartCoroutine(LLMClient.SendChat(...)).
-///
-/// The API key is NOT stored in the project. It is read from Secrets/api_keys.json,
-/// a folder that sits next to the Assets folder (in the editor) or next to the .exe (in a build).
-/// Environment variables GEMINI_API_KEY / OPENAI_API_KEY / ANTHROPIC_API_KEY also work.
-/// </summary>
 public static class LLMClient
 {
     const string GeminiUrl = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
@@ -38,8 +25,6 @@ public static class LLMClient
     const string ClaudeUrl = "https://api.anthropic.com/v1/messages";
     const string ClaudeApiVersion = "2023-06-01";
     const string KeysFileName = "api_keys.json";
-
-    // ---------- API key loading ----------
 
     [Serializable]
     class KeysFile
@@ -52,27 +37,22 @@ public static class LLMClient
     static KeysFile keys;
     static string loadedFrom;
 
-    /// <summary>Plain-English reason the last key lookup failed (shown in the editor), or null.</summary>
     public static string LastKeyProblem { get; private set; }
 
-    /// <summary>Returns the key for this provider, or null if none was found (see LastKeyProblem).</summary>
     public static string GetApiKey(LLMProvider provider)
     {
-        string fieldName =
-            provider == LLMProvider.Gemini ? "gemini_api_key" :
-            provider == LLMProvider.OpenAI ? "openai_api_key" : "anthropic_api_key";
+        if (provider == LLMProvider.GeminiProxy) return null;
 
-        // Re-read the file whenever the key is missing, so fixing the file works without restarting Unity.
-        if (!IsRealKey(FieldFor(keys, provider))) LoadKeys();
+        if (!IsRealKey(KeyFromFile(provider))) LoadKeys();
 
-        string fromFile = FieldFor(keys, provider);
+        string fromFile = KeyFromFile(provider);
         if (IsRealKey(fromFile))
         {
             LastKeyProblem = null;
             return fromFile.Trim();
         }
 
-        string fromEnv = Environment.GetEnvironmentVariable(fieldName.Replace("_api_key", "").ToUpperInvariant() + "_API_KEY");
+        string fromEnv = Environment.GetEnvironmentVariable(EnvVarName(provider));
         if (IsRealKey(fromEnv))
         {
             LastKeyProblem = null;
@@ -80,16 +60,28 @@ public static class LLMClient
         }
 
         if (keys != null)
-            LastKeyProblem = $"Found {loadedFrom}, but \"{fieldName}\" is empty or still says PASTE... " +
+            LastKeyProblem = $"Found {loadedFrom}, but \"{FileFieldName(provider)}\" is empty or still says PASTE... " +
                              "Put your key between the quotes on that line.";
         return null;
     }
 
-    static string FieldFor(KeysFile k, LLMProvider provider) =>
-        k == null ? null :
-        provider == LLMProvider.Gemini ? k.gemini_api_key :
-        provider == LLMProvider.OpenAI ? k.openai_api_key :
-        k.anthropic_api_key;
+    static string KeyFromFile(LLMProvider provider)
+    {
+        if (keys == null) return null;
+        switch (provider)
+        {
+            case LLMProvider.Gemini: return keys.gemini_api_key;
+            case LLMProvider.OpenAI: return keys.openai_api_key;
+            case LLMProvider.Claude: return keys.anthropic_api_key;
+            default: return null;
+        }
+    }
+
+    static string FileFieldName(LLMProvider provider) =>
+        provider == LLMProvider.Gemini ? "gemini_api_key" :
+        provider == LLMProvider.OpenAI ? "openai_api_key" : "anthropic_api_key";
+
+    static string EnvVarName(LLMProvider provider) => FileFieldName(provider).ToUpperInvariant();
 
     static bool IsRealKey(string k) =>
         !string.IsNullOrWhiteSpace(k) && !k.Trim().StartsWith("PASTE", StringComparison.OrdinalIgnoreCase);
@@ -100,12 +92,9 @@ public static class LLMClient
         loadedFrom = null;
         LastKeyProblem = null;
 
-        // Editor: dataPath = <Project>/Assets   -> parent = <Project>
-        // Build:  dataPath = <Build>/<Game>_Data -> parent = <Build> (the folder with the .exe)
         string root = Directory.GetParent(Application.dataPath).FullName;
         string secrets = Path.Combine(root, "Secrets");
 
-        // Exact name first, then anything starting with "api_keys" (catches api_keys.json.txt and similar).
         var candidates = new List<string> { Path.Combine(secrets, KeysFileName), Path.Combine(root, KeysFileName) };
         if (Directory.Exists(secrets))
             foreach (string f in Directory.GetFiles(secrets, "api_keys*"))
@@ -117,9 +106,9 @@ public static class LLMClient
             try
             {
                 string text = File.ReadAllText(path)
-                    .Replace('\u201C', '"').Replace('\u201D', '"')    // Mac "smart" quotes -> normal quotes
-                    .Replace('\u2018', '\'').Replace('\u2019', '\'')
-                    .Trim('\uFEFF', ' ', '\n', '\r', '\t');
+                    .Replace('“', '"').Replace('”', '"')
+                    .Replace('‘', '\'').Replace('’', '\'')
+                    .Trim('﻿', ' ', '\n', '\r', '\t');
 
                 if (text.StartsWith("{\\rtf"))
                 {
@@ -131,7 +120,6 @@ public static class LLMClient
                 var parsed = JsonUtility.FromJson<KeysFile>(text);
                 if (parsed == null) throw new Exception("the file is empty");
 
-                // Remember the first readable file; keep looking if it only has placeholders.
                 if (keys == null)
                 {
                     keys = parsed;
@@ -152,12 +140,14 @@ public static class LLMClient
             }
         }
 
-        if (keys != null) return; // found a file, but its keys are placeholders; GetApiKey explains
+        if (keys != null) return;
 
         if (LastKeyProblem == null)
         {
             if (!Directory.Exists(secrets))
+            {
                 LastKeyProblem = $"No Secrets folder at {secrets}";
+            }
             else
             {
                 var names = new List<string>();
@@ -169,20 +159,18 @@ public static class LLMClient
         Debug.LogWarning("[LLMClient] " + LastKeyProblem);
     }
 
-    // ---------- Request / response shapes (field names must match the APIs exactly) ----------
-
     [Serializable] class OpenAIRequest
     {
         public string model;
         public int max_completion_tokens;
         public List<ChatMessage> messages;
     }
-    // Gemini's OpenAI-compatible endpoint: same reply shape as OpenAI, slightly different request.
+
     [Serializable] class GeminiRequest
     {
         public string model;
         public int max_tokens;
-        public string reasoning_effort; // "low" keeps replies quick
+        public string reasoning_effort;
         public List<ChatMessage> messages;
     }
 
@@ -202,12 +190,6 @@ public static class LLMClient
     [Serializable] class ErrorResponse { public ErrorBody error; }
     [Serializable] class ErrorBody { public string type; public string message; }
 
-    // ---------- The call ----------
-
-    /// <summary>
-    /// Sends the system prompt plus the conversation so far. history must start with a "user"
-    /// message and alternate user/assistant. Calls onSuccess(replyText) or onError(reason).
-    /// </summary>
     public static IEnumerator SendChat(
         LLMProvider provider,
         string model,
@@ -222,7 +204,6 @@ public static class LLMClient
         string apiKey = null;
         if (provider == LLMProvider.GeminiProxy)
         {
-            // The proxy holds the key, so the game never needs one (and never reads the Secrets folder).
             if (string.IsNullOrWhiteSpace(proxyUrl))
             {
                 onError?.Invoke("Provider is Gemini Proxy but Proxy Url is empty. Paste your Worker URL on the NPC.");
@@ -242,47 +223,40 @@ public static class LLMClient
         string url;
         string json;
 
-        if (provider == LLMProvider.Gemini || provider == LLMProvider.GeminiProxy)
+        switch (provider)
         {
-            // Gemini (OpenAI-compatible format) takes the system prompt as the first message.
-            // The proxy accepts the same body and forwards it with the key added.
-            var messages = new List<ChatMessage> { new ChatMessage("system", systemPrompt) };
-            messages.AddRange(history);
-            url = provider == LLMProvider.GeminiProxy ? proxyUrl.Trim() : GeminiUrl;
-            json = JsonUtility.ToJson(new GeminiRequest
-            {
-                model = model,
-                // Gemini counts its hidden "thinking" toward this limit, so give it room.
-                // Reply length is still kept short by the system prompt.
-                max_tokens = Mathf.Max(maxTokens, 2048),
-                reasoning_effort = "low",
-                messages = messages
-            });
-        }
-        else if (provider == LLMProvider.OpenAI)
-        {
-            // OpenAI takes the system prompt as the first message.
-            var messages = new List<ChatMessage> { new ChatMessage("system", systemPrompt) };
-            messages.AddRange(history);
-            url = OpenAIUrl;
-            json = JsonUtility.ToJson(new OpenAIRequest
-            {
-                model = model,
-                max_completion_tokens = maxTokens,
-                messages = messages
-            });
-        }
-        else
-        {
-            // Claude takes the system prompt as its own field.
-            url = ClaudeUrl;
-            json = JsonUtility.ToJson(new ClaudeRequest
-            {
-                model = model,
-                max_tokens = maxTokens,
-                system = systemPrompt,
-                messages = history
-            });
+            case LLMProvider.Gemini:
+            case LLMProvider.GeminiProxy:
+                url = provider == LLMProvider.GeminiProxy ? proxyUrl.Trim() : GeminiUrl;
+                json = JsonUtility.ToJson(new GeminiRequest
+                {
+                    model = model,
+                    max_tokens = Mathf.Max(maxTokens, 2048),
+                    reasoning_effort = "low",
+                    messages = WithSystemMessage(systemPrompt, history)
+                });
+                break;
+
+            case LLMProvider.OpenAI:
+                url = OpenAIUrl;
+                json = JsonUtility.ToJson(new OpenAIRequest
+                {
+                    model = model,
+                    max_completion_tokens = maxTokens,
+                    messages = WithSystemMessage(systemPrompt, history)
+                });
+                break;
+
+            default:
+                url = ClaudeUrl;
+                json = JsonUtility.ToJson(new ClaudeRequest
+                {
+                    model = model,
+                    max_tokens = maxTokens,
+                    system = systemPrompt,
+                    messages = history
+                });
+                break;
         }
 
         using (var request = new UnityWebRequest(url, "POST"))
@@ -290,23 +264,10 @@ public static class LLMClient
             request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(json));
             request.downloadHandler = new DownloadHandlerBuffer();
 #if !UNITY_WEBGL || UNITY_EDITOR
-            request.timeout = timeoutSeconds; // not supported in WebGL builds; the browser handles it
+            request.timeout = timeoutSeconds;
 #endif
             request.SetRequestHeader("Content-Type", "application/json");
-
-            if (provider == LLMProvider.GeminiProxy)
-            {
-                // No key: the Worker adds it on the server.
-            }
-            else if (provider != LLMProvider.Claude) // Gemini and OpenAI use the same header
-            {
-                request.SetRequestHeader("Authorization", "Bearer " + apiKey);
-            }
-            else
-            {
-                request.SetRequestHeader("x-api-key", apiKey);
-                request.SetRequestHeader("anthropic-version", ClaudeApiVersion);
-            }
+            AddAuthHeaders(request, provider, apiKey);
 
             yield return request.SendWebRequest();
 
@@ -318,7 +279,7 @@ public static class LLMClient
                 yield break;
             }
 
-            string reply = null;
+            string reply;
             try
             {
                 reply = provider == LLMProvider.Claude ? ParseClaude(body) : ParseOpenAI(body);
@@ -333,6 +294,29 @@ public static class LLMClient
                 onError?.Invoke("The reply was empty. Try raising Max Reply Tokens. Raw: " + body);
             else
                 onSuccess?.Invoke(reply.Trim());
+        }
+    }
+
+    static List<ChatMessage> WithSystemMessage(string systemPrompt, List<ChatMessage> history)
+    {
+        var messages = new List<ChatMessage> { new ChatMessage("system", systemPrompt) };
+        messages.AddRange(history);
+        return messages;
+    }
+
+    static void AddAuthHeaders(UnityWebRequest request, LLMProvider provider, string apiKey)
+    {
+        switch (provider)
+        {
+            case LLMProvider.GeminiProxy:
+                break;
+            case LLMProvider.Claude:
+                request.SetRequestHeader("x-api-key", apiKey);
+                request.SetRequestHeader("anthropic-version", ClaudeApiVersion);
+                break;
+            default:
+                request.SetRequestHeader("Authorization", "Bearer " + apiKey);
+                break;
         }
     }
 
@@ -359,7 +343,6 @@ public static class LLMClient
         try
         {
             string trimmed = (body ?? "").Trim();
-            // Gemini sometimes wraps its error in a list: [ { "error": ... } ]
             if (trimmed.StartsWith("[") && trimmed.EndsWith("]"))
                 trimmed = trimmed.Substring(1, trimmed.Length - 2);
             apiMessage = JsonUtility.FromJson<ErrorResponse>(trimmed)?.error?.message;
@@ -373,7 +356,7 @@ public static class LLMClient
             case 400: hint = "Bad request (often a wrong model name or setting)."; break;
             case 401: hint = "API key is wrong or was revoked."; break;
             case 403: hint = "This key is not allowed to use this model."; break;
-            case 404: hint = "Model name not found. Check the model field on the booth."; break;
+            case 404: hint = "Model name not found. Check the model field on the NPC."; break;
             case 429: hint = "Too many requests (free-tier limit) or out of credits. Wait a minute and try again."; break;
             default:  hint = code >= 500 ? "The AI service had a problem. Try again later." : "Request failed."; break;
         }

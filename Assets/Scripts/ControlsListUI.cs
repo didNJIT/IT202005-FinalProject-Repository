@@ -2,9 +2,6 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// Put this on a text object inside your pause menu panel.
-// It fills the text with every control from GameControls when the game starts.
-// Works with a TextMeshPro text or a legacy UI Text.
 public class ControlsListUI : MonoBehaviour
 {
     [SerializeField] private string title = "Controls";

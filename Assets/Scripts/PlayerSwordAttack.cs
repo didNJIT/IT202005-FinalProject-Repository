@@ -3,9 +3,6 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// Put this on PlayerArmature (same object as the Animator and ThirdPersonController).
-// Left Click: plays the "Attack" animation, then partway through the swing
-// damages every IDamageable in an arc in front of the knight.
 public class PlayerSwordAttack : MonoBehaviour
 {
     [Header("Animation")]
@@ -41,15 +38,13 @@ public class PlayerSwordAttack : MonoBehaviour
     void Update()
     {
         if (Mouse.current == null) return;
-        if (Cursor.lockState != CursorLockMode.Locked) return;   // don't swing while clicking pause-menu buttons
+        if (Cursor.lockState != CursorLockMode.Locked) return;
+        if (!Mouse.current.leftButton.wasPressedThisFrame || Time.time < nextAttackTime) return;
 
-        if (Mouse.current.leftButton.wasPressedThisFrame && Time.time >= nextAttackTime)
-        {
-            nextAttackTime = Time.time + cooldown;
-            if (animator != null) animator.SetTrigger(attackTrigger);
-            if (swingSound != null) AudioSource.PlayClipAtPoint(swingSound, transform.position, 0.8f);
-            StartCoroutine(HitAfterDelay());
-        }
+        nextAttackTime = Time.time + cooldown;
+        if (animator != null) animator.SetTrigger(attackTrigger);
+        if (swingSound != null) AudioSource.PlayClipAtPoint(swingSound, transform.position, 0.8f);
+        StartCoroutine(HitAfterDelay());
     }
 
     IEnumerator HitAfterDelay()
@@ -59,31 +54,27 @@ public class PlayerSwordAttack : MonoBehaviour
         Vector3 center = HitCenter();
         Collider[] hits = Physics.OverlapSphere(center, hitRadius, ~0, QueryTriggerInteraction.Ignore);
         var damaged = new HashSet<IDamageable>();
-        bool hitSomething = false;
+        var pushed = new HashSet<Rigidbody>();
 
         foreach (Collider col in hits)
         {
-            if (col.transform.IsChildOf(transform)) continue;   // don't hit ourselves
+            if (col.transform.IsChildOf(transform)) continue;
 
-            IDamageable target = col.GetComponentInParent<IDamageable>();
+            var target = col.GetComponentInParent<IDamageable>();
             if (target != null && damaged.Add(target))
-            {
                 target.TakeDamage(damage, col.ClosestPoint(transform.position + Vector3.up * hitHeight));
-                hitSomething = true;
-            }
 
             Rigidbody rb = col.attachedRigidbody;
-            if (rb != null && !rb.isKinematic)
+            if (rb != null && !rb.isKinematic && pushed.Add(rb))
                 rb.AddForce((transform.forward + Vector3.up * 0.3f) * knockback, ForceMode.VelocityChange);
         }
 
-        if (hitSomething && hitSound != null)
+        if (damaged.Count > 0 && hitSound != null)
             AudioSource.PlayClipAtPoint(hitSound, center, 0.9f);
     }
 
     Vector3 HitCenter() => transform.position + Vector3.up * hitHeight + transform.forward * reach;
 
-    // Red sphere in the Scene view = where the sword hits. Select PlayerArmature to see it.
     void OnDrawGizmosSelected()
     {
         Gizmos.color = new Color(1f, 0.2f, 0.2f, 0.4f);

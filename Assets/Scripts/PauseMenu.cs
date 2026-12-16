@@ -4,9 +4,6 @@ using UnityEngine.UI;
 using TMPro;
 using StarterAssets;
 
-// Pause menu with a mouse-sensitivity slider.
-// Put this on the PauseCanvas object (NOT on the panel, because the panel gets hidden).
-// Requires the LookSensitivity field added to ThirdPersonController.cs.
 public class PauseMenu : MonoBehaviour
 {
     [Header("UI")]
@@ -38,7 +35,6 @@ public class PauseMenu : MonoBehaviour
 
     void Start()
     {
-        // Load the saved sensitivity (or the default the first time).
         float saved = PlayerPrefs.GetFloat(SensitivityPrefKey, defaultSensitivity);
 
         if (sensitivitySlider != null)
@@ -56,10 +52,10 @@ public class PauseMenu : MonoBehaviour
 
     void Update()
     {
-        if (Keyboard.current == null) return;
+        var keyboard = Keyboard.current;
+        if (keyboard == null || NPCChat.IsChatting) return;
 
-        if (Keyboard.current[pauseKey].wasPressedThisFrame ||
-            Keyboard.current[alternatePauseKey].wasPressedThisFrame)
+        if (keyboard[pauseKey].wasPressedThisFrame || keyboard[alternatePauseKey].wasPressedThisFrame)
         {
             if (IsPaused) Resume();
             else Pause();
@@ -70,9 +66,8 @@ public class PauseMenu : MonoBehaviour
     {
         IsPaused = true;
         if (pausePanel != null) pausePanel.SetActive(true);
-        Time.timeScale = 0f;   // freezes movement, physics, projectiles
+        Time.timeScale = 0f;
 
-        // Stop the camera turning while the menu is open.
         if (playerInputs != null)
         {
             playerInputs.cursorInputForLook = false;
@@ -81,9 +76,7 @@ public class PauseMenu : MonoBehaviour
             playerInputs.MoveInput(Vector2.zero);
         }
 
-        // Show the mouse so you can click the menu.
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
+        SetCursorLocked(false);
     }
 
     public void Resume()
@@ -98,9 +91,7 @@ public class PauseMenu : MonoBehaviour
             playerInputs.cursorLocked = true;
         }
 
-        // Hide and lock the mouse again for playing.
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
+        SetCursorLocked(true);
     }
 
     public void QuitGame()
@@ -113,10 +104,16 @@ public class PauseMenu : MonoBehaviour
 #endif
     }
 
+    static void SetCursorLocked(bool locked)
+    {
+        Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+        Cursor.visible = !locked;
+    }
+
     private void SetSensitivity(float value)
     {
         if (playerController != null) playerController.LookSensitivity = value;
-        PlayerPrefs.SetFloat(SensitivityPrefKey, value);   // remembered between play sessions
+        PlayerPrefs.SetFloat(SensitivityPrefKey, value);
         if (sensitivityValueText != null) sensitivityValueText.text = value.ToString("0.0");
     }
 }

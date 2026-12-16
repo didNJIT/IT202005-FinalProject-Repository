@@ -6,32 +6,21 @@ using UnityEngine.AI;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-/// <summary>
-/// Lets the player talk to an NPC in their own words.
-/// Walk up to the NPC, press E, type, press Enter. Tab closes the chat (Close Key).
-///
-/// Replies come from OpenAI or Claude (see LLMClient). If there is no key, no internet,
-/// or the request fails, the NPC says one of its scripted fallback lines instead,
-/// so the game never breaks.
-///
-/// Put this directly on the NPC. No extra collider is needed: it checks the distance
-/// to the player. Several NPCs can share the same chat panel and prompt.
-/// </summary>
 public class NPCChat : MonoBehaviour
 {
     [Header("Character")]
-    public string npcName = "Father Anselm";
+    [SerializeField] private string npcName = "Father Anselm";
     [Tooltip("Who this NPC is, written as if finishing the sentence 'You are <name>, ...'. " +
              "The world lore and the rules for staying in character are added automatically.")]
     [TextArea(4, 12)]
-    public string characterDescription =
+    [SerializeField] private string characterDescription =
         "the old priest of the village church. You sent the knight on his quest to drive the demon Legion " +
         "out of the village. You are warm, wise, a little weary, and occasionally dryly funny. " +
         "You hear confessions with mercy, and when it fits you give a small penance or a blessing.";
     [TextArea(2, 4)]
-    public string greeting = "Ah, my son. Sit a moment. What weighs on your heart?";
+    [SerializeField] private string greeting = "Ah, my son. Sit a moment. What weighs on your heart?";
     [Tooltip("Shown when the AI can't be reached.")]
-    public string[] fallbackLines =
+    [SerializeField] private string[] fallbackLines =
     {
         "Forgive me, these old ears failed me. Say it once more?",
         "Hmm. Pray on it tonight, and come back to me tomorrow.",
@@ -40,80 +29,76 @@ public class NPCChat : MonoBehaviour
 
     [Header("AI")]
     [Tooltip("Off = always use the scripted fallback lines (handy for testing or for a grader with no internet).")]
-    public bool useAI = true;
-    public LLMProvider provider = LLMProvider.Gemini;
+    [SerializeField] private bool useAI = true;
+    [SerializeField] private LLMProvider provider = LLMProvider.Gemini;
     [Tooltip("Only for Provider = Gemini Proxy: your Cloudflare Worker URL, e.g. https://deliverance-npc.yourname.workers.dev " +
              "(the Worker holds the key and fixes the model, so this works in web builds).")]
-    public string proxyUrl = "";
+    [SerializeField] private string proxyUrl = "";
     [Tooltip("Free-tier Gemini model. Change it here if Google renames or retires it.")]
-    public string geminiModel = "gemini-3.8-flash";
+    [SerializeField] private string geminiModel = "gemini-3.8-flash";
     [Tooltip("Cheap, fast OpenAI model (needs paid credits).")]
-    public string openAIModel = "gpt-5.4-nano";
+    [SerializeField] private string openAIModel = "gpt-5.4-nano";
     [Tooltip("Cheap, fast Claude model.")]
-    public string claudeModel = "claude-haiku-5-5";
+    [SerializeField] private string claudeModel = "claude-haiku-5-5";
     [Tooltip("Upper limit on reply length. Keep it generous: some models spend part of it thinking. " +
              "The rules already ask for 1 to 3 sentences.")]
-    public int maxReplyTokens = 800;
-    public int requestTimeoutSeconds = 20;
+    [SerializeField] private int maxReplyTokens = 800;
+    [SerializeField] private int requestTimeoutSeconds = 20;
     [Tooltip("How many past lines are sent with each message. Fewer = cheaper.")]
-    public int maxHistoryMessages = 12;
-    public int maxPlayerCharacters = 200;
+    [SerializeField] private int maxHistoryMessages = 12;
+    [SerializeField] private int maxPlayerCharacters = 200;
     [Tooltip("Remember the conversation when the player walks away and comes back.")]
-    public bool rememberBetweenVisits = true;
+    [SerializeField] private bool rememberBetweenVisits = true;
     [Tooltip("In the Unity Editor only: when the AI fails, show the reason in red under the fallback line. " +
              "Never shows in a built game.")]
-    public bool showErrorsInEditor = true;
+    [SerializeField] private bool showErrorsInEditor = true;
 
     [Header("Talking range")]
-    public string playerTag = "Player";
-    public float talkDistance = 2.5f;
-    public Key interactKey = Key.E;
+    [SerializeField] private string playerTag = "Player";
+    [SerializeField] private float talkDistance = 2.5f;
+    [SerializeField] private Key interactKey = Key.E;
     [Tooltip("Leaves the conversation. Tab by default, because Escape exits fullscreen / mouse lock in web builds.")]
-    public Key closeKey = Key.Tab;
+    [SerializeField] private Key closeKey = Key.Tab;
     [Tooltip("Turn the NPC to face the player when the chat opens.")]
-    public bool facePlayer = true;
+    [SerializeField] private bool facePlayer = true;
 
     [Header("UI (drag in from your Canvas; several NPCs can share these)")]
     [Tooltip("Small label like 'Press E to talk'. Its text is set to 'Press E to talk to <name>'. Start it inactive.")]
-    public GameObject interactPrompt;
+    [SerializeField] private GameObject interactPrompt;
     [Tooltip("The whole chat window. Start it inactive.")]
-    public GameObject chatPanel;
+    [SerializeField] private GameObject chatPanel;
     [Tooltip("Where the NPC's words appear.")]
-    public TMP_Text npcText;
+    [SerializeField] private TMP_Text npcText;
     [Tooltip("Optional: shows what the player last said.")]
-    public TMP_Text playerLastLineText;
+    [SerializeField] private TMP_Text playerLastLineText;
     [Tooltip("Single Line input field. Enter sends.")]
-    public TMP_InputField playerInput;
+    [SerializeField] private TMP_InputField playerInput;
     [Tooltip("Optional Send button.")]
-    public Button sendButton;
+    [SerializeField] private Button sendButton;
     [Tooltip("Small hint shown in the chat box. Leave empty: it finds (or creates) a \"LeaveHint\" text inside the Chat Panel.")]
-    public TMP_Text leaveHint;
+    [SerializeField] private TMP_Text leaveHint;
     [Tooltip("{key} is replaced with the Close Key.")]
-    public string leaveHintText = "Press {key} to stop talking";
+    [SerializeField] private string leaveHintText = "Press {key} to stop talking";
 
     [Header("Player")]
-    [Tooltip("Scripts to switch off while typing, e.g. ThirdPersonController, PlayerCombat, CastOut, ProjectileThrower.")]
-    public Behaviour[] disableWhileChatting;
+    [Tooltip("Scripts to switch off while typing, e.g. ThirdPersonController, PlayerSwordAttack, PauseMenu.")]
+    [SerializeField] private Behaviour[] disableWhileChatting;
     [Tooltip("Optional: the player's Animator, so the run animation stops during the chat.")]
-    public Animator playerAnimator;
+    [SerializeField] private Animator playerAnimator;
 
-    // Only one NPC can be chatting or showing the prompt at a time.
-    static NPCChat activeChat;
-    static NPCChat promptOwner;
+    private static NPCChat activeChat;
+    private static NPCChat promptOwner;
 
-    /// <summary>True while any NPC chat window is open. Other scripts can check this
-    /// (e.g. "if (NPCChat.IsChatting) return;") to ignore key presses during a chat.</summary>
     public static bool IsChatting => activeChat != null;
 
-    readonly List<ChatMessage> history = new List<ChatMessage>();
-    Transform player;
-    NavMeshAgent agent;
-    bool agentWasStopped;
-    bool inRange;
-    bool isOpen;
-    bool isWaiting;
-
-    // ---------- Unity events ----------
+    private readonly List<ChatMessage> history = new List<ChatMessage>();
+    private Transform player;
+    private NavMeshAgent agent;
+    private bool agentWasStopped;
+    private bool inRange;
+    private bool isOpen;
+    private bool isWaiting;
+    private int requestId;
 
     void Awake()
     {
@@ -138,7 +123,10 @@ public class NPCChat : MonoBehaviour
         if (nowInRange != inRange)
         {
             inRange = nowInRange;
-            if (inRange) ShowPrompt();
+            if (inRange)
+            {
+                ShowPrompt();
+            }
             else
             {
                 HidePrompt();
@@ -146,17 +134,20 @@ public class NPCChat : MonoBehaviour
             }
         }
 
-        // Pick the prompt back up if another NPC had it and has since let go.
         if (inRange && !isOpen && promptOwner == null && activeChat == null) ShowPrompt();
 
         var keyboard = Keyboard.current;
         if (keyboard == null) return;
 
-        if (!isOpen && inRange && activeChat == null && promptOwner == this
-            && keyboard[interactKey].wasPressedThisFrame)
+        if (isOpen)
+        {
+            if (keyboard[closeKey].wasPressedThisFrame) Close();
+        }
+        else if (inRange && activeChat == null && promptOwner == this && Time.timeScale > 0f
+                 && keyboard[interactKey].wasPressedThisFrame)
+        {
             Open();
-        else if (isOpen && keyboard[closeKey].wasPressedThisFrame)
-            Close();
+        }
     }
 
     void OnDisable()
@@ -165,13 +156,12 @@ public class NPCChat : MonoBehaviour
         HidePrompt();
     }
 
-    // ---------- Prompt ----------
-
     void ShowPrompt()
     {
         if (isOpen || (activeChat != null && activeChat != this)) return;
-        promptOwner = this; // the nearest NPC you walked up to last gets the E key
+        promptOwner = this;
         if (interactPrompt == null) return;
+
         var label = interactPrompt.GetComponentInChildren<TMP_Text>(true);
         if (label != null) label.text = $"Press {interactKey} to talk to {npcName}";
         interactPrompt.SetActive(true);
@@ -184,8 +174,6 @@ public class NPCChat : MonoBehaviour
         if (interactPrompt != null) interactPrompt.SetActive(false);
     }
 
-    // ---------- Open / close ----------
-
     public void Open()
     {
         isOpen = true;
@@ -193,25 +181,10 @@ public class NPCChat : MonoBehaviour
         if (interactPrompt != null) interactPrompt.SetActive(false);
         if (chatPanel != null) chatPanel.SetActive(true);
 
-        // Connect the shared UI to this NPC.
-        if (playerInput != null)
-        {
-            playerInput.onSubmit.AddListener(OnSubmit);
-            playerInput.characterLimit = maxPlayerCharacters;
-            playerInput.lineType = TMP_InputField.LineType.SingleLine;
-            playerInput.interactable = true;
-        }
-        if (sendButton != null)
-        {
-            sendButton.onClick.AddListener(OnSendClicked);
-            sendButton.interactable = true;
-        }
-
-        foreach (var b in disableWhileChatting)
-            if (b != null) b.enabled = false;
+        ConnectUI();
+        SetPlayerScripts(false);
         StopPlayerAnimation();
 
-        // Freed villagers may be walking; stop them while they talk.
         if (agent != null && agent.isOnNavMesh)
         {
             agentWasStopped = agent.isStopped;
@@ -227,81 +200,97 @@ public class NPCChat : MonoBehaviour
         if (!rememberBetweenVisits) history.Clear();
         if (playerLastLineText != null) playerLastLineText.text = "";
         if (npcText != null)
-            npcText.text = history.Count == 0
-                ? Format(npcName, greeting)
-                : Format(npcName, history[history.Count - 1].content);
+            npcText.text = Format(npcName, history.Count == 0 ? greeting : history[history.Count - 1].content);
 
-        // Focus the input next frame so the E keypress doesn't get typed into it.
         StartCoroutine(FocusInputNextFrame());
     }
 
     public void Close()
     {
+        if (isWaiting) DropUnansweredLine();
+        requestId++;
+
         isOpen = false;
         isWaiting = false;
         if (activeChat == this) activeChat = null;
 
-        if (playerInput != null) playerInput.onSubmit.RemoveListener(OnSubmit);
-        if (sendButton != null) sendButton.onClick.RemoveListener(OnSendClicked);
+        DisconnectUI();
         if (chatPanel != null) chatPanel.SetActive(false);
         if (inRange) ShowPrompt();
 
-        // Turn the player's scripts back on one frame later, so the key press that closed
-        // the chat isn't also seen by the pause menu (or anything else listening for keys).
         if (isActiveAndEnabled) StartCoroutine(ReenableNextFrame());
-        else ReenableScripts();
+        else SetPlayerScripts(true);
 
         if (agent != null && agent.isOnNavMesh) agent.isStopped = agentWasStopped;
 
-        // StarterAssets expects a locked, hidden cursor during play.
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
     }
 
-    // "Press Tab to stop talking" in the top-right corner of the chat box.
+    void ConnectUI()
+    {
+        if (playerInput != null)
+        {
+            playerInput.onSubmit.AddListener(OnSubmit);
+            playerInput.characterLimit = maxPlayerCharacters;
+            playerInput.lineType = TMP_InputField.LineType.SingleLine;
+            playerInput.interactable = true;
+        }
+        if (sendButton != null)
+        {
+            sendButton.onClick.AddListener(OnSendClicked);
+            sendButton.interactable = true;
+        }
+    }
+
+    void DisconnectUI()
+    {
+        if (playerInput != null) playerInput.onSubmit.RemoveListener(OnSubmit);
+        if (sendButton != null) sendButton.onClick.RemoveListener(OnSendClicked);
+    }
+
     void ShowLeaveHint()
     {
-        if (leaveHint == null && chatPanel != null)
-        {
-            foreach (var t in chatPanel.GetComponentsInChildren<TMP_Text>(true))
-                if (t.name == "LeaveHint") { leaveHint = t; break; }
+        if (leaveHint == null && chatPanel != null) leaveHint = FindOrCreateLeaveHint();
+        if (leaveHint == null) return;
 
-            if (leaveHint == null)
-            {
-                var go = new GameObject("LeaveHint", typeof(RectTransform));
-                go.layer = chatPanel.layer;
-                go.transform.SetParent(chatPanel.transform, false);
-                var rt = (RectTransform)go.transform;
-                rt.anchorMin = new Vector2(0.6f, 0.82f);
-                rt.anchorMax = new Vector2(1f, 1f);
-                rt.offsetMin = Vector2.zero;
-                rt.offsetMax = new Vector2(-16f, -8f);
-                var text = go.AddComponent<TextMeshProUGUI>();
-                text.fontSize = 18f;
-                text.alignment = TextAlignmentOptions.TopRight;
-                text.color = new Color(1f, 1f, 1f, 0.7f);
-                text.raycastTarget = false;
-                leaveHint = text;
-            }
-        }
+        leaveHint.text = leaveHintText.Replace("{key}", closeKey.ToString());
+        leaveHint.gameObject.SetActive(true);
+    }
 
-        if (leaveHint != null)
-        {
-            leaveHint.text = leaveHintText.Replace("{key}", closeKey.ToString());
-            leaveHint.gameObject.SetActive(true);
-        }
+    TMP_Text FindOrCreateLeaveHint()
+    {
+        foreach (var t in chatPanel.GetComponentsInChildren<TMP_Text>(true))
+            if (t.name == "LeaveHint") return t;
+
+        var go = new GameObject("LeaveHint", typeof(RectTransform));
+        go.layer = chatPanel.layer;
+        go.transform.SetParent(chatPanel.transform, false);
+        var rt = (RectTransform)go.transform;
+        rt.anchorMin = new Vector2(0.6f, 0.82f);
+        rt.anchorMax = new Vector2(1f, 1f);
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = new Vector2(-16f, -8f);
+
+        var text = go.AddComponent<TextMeshProUGUI>();
+        text.fontSize = 18f;
+        text.alignment = TextAlignmentOptions.TopRight;
+        text.color = new Color(1f, 1f, 1f, 0.7f);
+        text.raycastTarget = false;
+        return text;
     }
 
     IEnumerator ReenableNextFrame()
     {
         yield return null;
-        if (!isOpen) ReenableScripts(); // skip if the chat was reopened in the meantime
+        if (!isOpen) SetPlayerScripts(true);
     }
 
-    void ReenableScripts()
+    void SetPlayerScripts(bool on)
     {
+        if (disableWhileChatting == null) return;
         foreach (var b in disableWhileChatting)
-            if (b != null) b.enabled = true;
+            if (b != null) b.enabled = on;
     }
 
     IEnumerator FocusInputNextFrame()
@@ -322,13 +311,10 @@ public class NPCChat : MonoBehaviour
     void StopPlayerAnimation()
     {
         if (playerAnimator == null) return;
-        // StarterAssets' ThirdPersonController drives these two parameters.
         foreach (var p in playerAnimator.parameters)
             if (p.type == AnimatorControllerParameterType.Float && (p.name == "Speed" || p.name == "MotionSpeed"))
                 playerAnimator.SetFloat(p.name, 0f);
     }
-
-    // ---------- Sending ----------
 
     void OnSendClicked() => OnSubmit(playerInput != null ? playerInput.text : "");
 
@@ -350,68 +336,83 @@ public class NPCChat : MonoBehaviour
         SetWaiting(true);
 
         history.Add(new ChatMessage("user", text));
+        int id = ++requestId;
 
         if (!useAI)
         {
-            StartCoroutine(FallbackAfterDelay(null));
+            StartCoroutine(FallbackAfterDelay(id, null));
             return;
         }
         if (provider != LLMProvider.GeminiProxy && LLMClient.GetApiKey(provider) == null)
         {
-            StartCoroutine(FallbackAfterDelay(
-                $"No API key for {provider}. {LLMClient.LastKeyProblem}"));
+            StartCoroutine(FallbackAfterDelay(id, $"No API key for {provider}. {LLMClient.LastKeyProblem}"));
             return;
         }
 
-        string model =
-            provider == LLMProvider.Gemini || provider == LLMProvider.GeminiProxy ? geminiModel :
-            provider == LLMProvider.OpenAI ? openAIModel : claudeModel;
         StartCoroutine(LLMClient.SendChat(
-            provider, model, BuildSystemPrompt(), history,
+            provider, CurrentModel(), BuildSystemPrompt(), history,
             maxReplyTokens, requestTimeoutSeconds,
-            OnReply, OnError, proxyUrl));
+            reply => OnReply(id, reply),
+            reason => OnError(id, reason),
+            proxyUrl));
     }
 
-    void OnReply(string reply)
+    string CurrentModel()
     {
+        switch (provider)
+        {
+            case LLMProvider.OpenAI: return openAIModel;
+            case LLMProvider.Claude: return claudeModel;
+            default: return geminiModel;
+        }
+    }
+
+    void OnReply(int id, string reply)
+    {
+        if (id != requestId) return;
         history.Add(new ChatMessage("assistant", reply));
         TrimHistory();
         ShowNpcLine(reply);
     }
 
-    void OnError(string reason)
+    void OnError(int id, string reason)
     {
+        if (id != requestId) return;
         Debug.LogWarning($"[NPCChat] {npcName}: AI request failed, using a fallback line. {reason}");
         UseFallback(reason);
     }
 
-    IEnumerator FallbackAfterDelay(string reason)
+    IEnumerator FallbackAfterDelay(int id, string reason)
     {
-        yield return new WaitForSeconds(0.8f); // a short pause so it feels like thinking
+        yield return new WaitForSeconds(0.8f);
+        if (id != requestId) yield break;
         if (reason != null) Debug.LogWarning($"[NPCChat] {npcName}: {reason}");
         UseFallback(reason);
     }
 
     void UseFallback(string reason)
     {
-        // Drop the unanswered player line so the history stays user/assistant/user/assistant.
-        if (history.Count > 0 && history[history.Count - 1].role == "user")
-            history.RemoveAt(history.Count - 1);
+        DropUnansweredLine();
 
         string line = fallbackLines != null && fallbackLines.Length > 0
             ? fallbackLines[Random.Range(0, fallbackLines.Length)]
             : "...";
         ShowNpcLine(line);
 
-        // Editor-only debugging help: show why the AI didn't answer.
         if (reason != null && showErrorsInEditor && Application.isEditor && isOpen && npcText != null)
             npcText.text += $"\n<size=60%><color=#FF8080>[Editor only] AI failed: <noparse>{reason}</noparse></color></size>";
+    }
+
+    void DropUnansweredLine()
+    {
+        if (history.Count > 0 && history[history.Count - 1].role == "user")
+            history.RemoveAt(history.Count - 1);
     }
 
     void ShowNpcLine(string line)
     {
         SetWaiting(false);
-        if (!isOpen) return; // the player walked away while waiting
+        if (!isOpen) return;
         if (npcText != null) npcText.text = Format(npcName, line);
         if (playerInput != null) playerInput.ActivateInputField();
     }
@@ -426,15 +427,12 @@ public class NPCChat : MonoBehaviour
 
     void TrimHistory()
     {
-        int max = Mathf.Max(2, maxHistoryMessages - (maxHistoryMessages % 2)); // keep it even
-        // Remove the oldest user+assistant pair so the list always starts with a "user" line.
+        int max = Mathf.Max(2, maxHistoryMessages - (maxHistoryMessages % 2));
         while (history.Count > max)
             history.RemoveRange(0, 2);
     }
 
     static string Format(string speaker, string line) => $"<b>{speaker}:</b> {line}";
-
-    // ---------- System prompt ----------
 
     string BuildSystemPrompt() =>
         $"You are {npcName}, {characterDescription.Trim()}\n\n{WorldLore}\n\n{Rules}";

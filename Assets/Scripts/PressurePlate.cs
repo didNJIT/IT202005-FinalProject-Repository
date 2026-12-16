@@ -2,59 +2,47 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 
-/// <summary>
-/// Physics pressure plate: weighs the Rigidbodies resting on it (their total mass).
-/// When the total reaches Required Mass, the plate sinks, clicks and opens the linked LegionDoor.
-///
-/// Setup:
-///   PressurePlate (this script + a BoxCollider with Is Trigger ON, a bit taller than the plate)
-///     └ PlateTop (a flat cube with a normal, solid collider so rocks can rest on it)
-///
-/// Only objects with a Rigidbody count (thrown rocks, physics rocks). The player
-/// (CharacterController, no Rigidbody) does not press it.
-/// </summary>
 [RequireComponent(typeof(Collider))]
 public class PressurePlate : MonoBehaviour
 {
     [Header("Weight")]
     [Tooltip("Total Rigidbody mass needed to press the plate. One default rock = 1.")]
-    public float requiredMass = 1f;
+    [SerializeField] private float requiredMass = 1f;
     [Tooltip("Optional: only objects with this tag count (e.g. \"Rock\"). Leave empty to count any Rigidbody.")]
-    public string requiredTag = "";
+    [SerializeField] private string requiredTag = "";
     [Tooltip("Once pressed, stay pressed even if the rock is removed or destroyed.")]
-    public bool stayActivated = true;
+    [SerializeField] private bool stayActivated = true;
 
     [Header("What it opens")]
     [Tooltip("The Legion door this plate opens.")]
-    public LegionDoor legionDoor;
+    [SerializeField] private LegionDoor legionDoor;
     [Tooltip("Anything else that should happen when the plate is pressed (sounds, messages, lights...).")]
-    public UnityEvent onActivated;
-    public UnityEvent onDeactivated;
+    [SerializeField] private UnityEvent onActivated;
+    [SerializeField] private UnityEvent onDeactivated;
 
     [Header("Look and sound")]
     [Tooltip("The visible plate. It sinks a little when pressed.")]
-    public Transform plateVisual;
-    public float pressDepth = 0.05f;
-    public float pressSpeed = 4f;
+    [SerializeField] private Transform plateVisual;
+    [SerializeField] private float pressDepth = 0.05f;
+    [SerializeField] private float pressSpeed = 4f;
     [Tooltip("Optional: tint the plate when pressed.")]
-    public Renderer plateRenderer;
-    public Color pressedColor = new Color(1f, 0.85f, 0.3f);
-    public AudioClip pressSound;
-    [Range(0f, 1f)] public float pressVolume = 0.8f;
+    [SerializeField] private Renderer plateRenderer;
+    [SerializeField] private Color pressedColor = new Color(1f, 0.85f, 0.3f);
+    [SerializeField] private AudioClip pressSound;
+    [Range(0f, 1f)] [SerializeField] private float pressVolume = 0.8f;
 
     public bool IsPressed { get; private set; }
     public float CurrentMass { get; private set; }
 
-    // Rigidbody -> number of its colliders inside the trigger
-    readonly Dictionary<Rigidbody, int> bodies = new Dictionary<Rigidbody, int>();
-    Vector3 visualUpPos;
-    Color originalColor;
-    float nextCheck;
+    private const float RecheckInterval = 0.25f;
 
-    void Reset()
-    {
-        GetComponent<Collider>().isTrigger = true;
-    }
+    private readonly Dictionary<Rigidbody, int> bodies = new Dictionary<Rigidbody, int>();
+    private readonly List<Rigidbody> gone = new List<Rigidbody>();
+    private Vector3 visualUpPos;
+    private Color originalColor;
+    private float nextCheck;
+
+    void Reset() => GetComponent<Collider>().isTrigger = true;
 
     void Awake()
     {
@@ -66,6 +54,7 @@ public class PressurePlate : MonoBehaviour
     {
         var rb = other.attachedRigidbody;
         if (rb == null || !Counts(rb)) return;
+
         bodies.TryGetValue(rb, out int n);
         bodies[rb] = n + 1;
         Evaluate();
@@ -75,20 +64,20 @@ public class PressurePlate : MonoBehaviour
     {
         var rb = other.attachedRigidbody;
         if (rb == null || !bodies.TryGetValue(rb, out int n)) return;
-        if (n <= 1) bodies.Remove(rb); else bodies[rb] = n - 1;
+
+        if (n <= 1) bodies.Remove(rb);
+        else bodies[rb] = n - 1;
         Evaluate();
     }
 
     void Update()
     {
-        // Rocks can be destroyed while sitting on the plate (no Exit event), so re-check now and then.
         if (bodies.Count > 0 && Time.time >= nextCheck)
         {
-            nextCheck = Time.time + 0.25f;
+            nextCheck = Time.time + RecheckInterval;
             Evaluate();
         }
 
-        // Sink / rise smoothly.
         if (plateVisual != null)
         {
             Vector3 target = visualUpPos + (IsPressed ? Vector3.down * pressDepth : Vector3.zero);
@@ -96,20 +85,21 @@ public class PressurePlate : MonoBehaviour
         }
     }
 
-    bool Counts(Rigidbody rb) =>
-        string.IsNullOrEmpty(requiredTag) || rb.CompareTag(requiredTag) || rb.gameObject.CompareTag(requiredTag);
+    bool Counts(Rigidbody rb) => string.IsNullOrEmpty(requiredTag) || rb.CompareTag(requiredTag);
 
     void Evaluate()
     {
-        // Drop rocks that were destroyed.
-        var gone = new List<Rigidbody>();
         float mass = 0f;
+        gone.Clear();
+
         foreach (var kv in bodies)
         {
-            if (kv.Key == null) gone.Add(kv.Key);
-            else mass += kv.Key.mass;
+            Rigidbody rb = kv.Key;
+            if (rb == null || !rb.gameObject.activeInHierarchy) gone.Add(rb);
+            else mass += rb.mass;
         }
         foreach (var rb in gone) bodies.Remove(rb);
+
         CurrentMass = mass;
 
         bool heavyEnough = mass >= requiredMass - 0.001f;

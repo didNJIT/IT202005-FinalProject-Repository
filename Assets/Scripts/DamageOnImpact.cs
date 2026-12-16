@@ -1,27 +1,22 @@
 using UnityEngine;
- 
-// Put this on the thrown rock prefab. When it hits something damageable
-// hard enough, it deals damage once.
+
 public class DamageOnImpact : MonoBehaviour
 {
-    public float damage = 25f;
-    public float minImpactSpeed = 3f;   // slow bumps and rolling don't count
-    public bool onlyFirstHit = true;    // a rock damages once, then it's just a rock
- 
+    [SerializeField] private float damage = 25f;
+    [SerializeField] private float minImpactSpeed = 3f;
+    [SerializeField] private bool onlyFirstHit = true;
+
     private bool hasHit;
- 
+
     void OnCollisionEnter(Collision collision)
     {
         if (onlyFirstHit && hasHit) return;
         if (collision.relativeVelocity.magnitude < minImpactSpeed) return;
- 
-        IDamageable target = collision.collider.GetComponentInParent<IDamageable>();
-        if (target != null)
-        {
-            Vector3 hitPoint = collision.GetContact(0).point;
-            target.TakeDamage(damage, hitPoint);
-            hasHit = true;
-        }
+
+        var target = collision.collider.GetComponentInParent<IDamageable>();
+        if (target == null) return;
+
+        target.TakeDamage(damage, collision.GetContact(0).point);
+        hasHit = true;
     }
 }
- 

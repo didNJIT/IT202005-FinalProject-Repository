@@ -1,56 +1,54 @@
 using System.Collections;
 using UnityEngine;
 
-/// <summary>
-/// The gate to the possessed villagers' area behind the village (opened by the PressurePlate).
-/// Opens and closes smoothly. Either slides up (portcullis / barricade)
-/// or swings open on its hinge (one or two doors).
-///
-/// Put this on the Legion gate object. For swinging doors, the door's pivot must be at its hinge
-/// (tip: make an empty "Hinge" object at the hinge edge, put the door inside it, and use the Hinge as Door).
-/// Call Open() / Close() from a PressurePlate, a button, a script, or the context menu (for testing).
-/// </summary>
 public class LegionDoor : MonoBehaviour
 {
     public enum Motion { SlideUp, Swing }
 
     [Header("Movement")]
-    public Motion motion = Motion.SlideUp;
+    [SerializeField] private Motion motion = Motion.SlideUp;
     [Tooltip("The part that moves. Leave empty to move this object.")]
-    public Transform door;
+    [SerializeField] private Transform door;
     [Tooltip("Optional second door for double gates (swings the opposite way).")]
-    public Transform secondDoor;
+    [SerializeField] private Transform secondDoor;
     [Tooltip("SlideUp: how far it rises, in meters.")]
-    public float slideHeight = 4f;
+    [SerializeField] private float slideHeight = 4f;
     [Tooltip("Swing: how far each door turns, in degrees. Flip the sign to swing the other way.")]
-    public float swingAngle = 90f;
+    [SerializeField] private float swingAngle = 90f;
     [Tooltip("Seconds to fully open or close.")]
-    public float moveTime = 1.5f;
-    public bool startOpen = false;
+    [SerializeField] private float moveTime = 1.5f;
+    [SerializeField] private bool startOpen = false;
 
     [Header("Sound (optional)")]
-    public AudioClip openSound;
-    public AudioClip closeSound;
-    [Range(0f, 1f)] public float volume = 0.8f;
+    [SerializeField] private AudioClip openSound;
+    [SerializeField] private AudioClip closeSound;
+    [Range(0f, 1f)] [SerializeField] private float volume = 0.8f;
 
     public bool IsOpen { get; private set; }
 
-    Vector3 closedPos, closedPos2;
-    Quaternion closedRot, closedRot2;
-    float progress;          // 0 = closed, 1 = open
-    Coroutine moving;
+    private Vector3 closedPos, closedPos2;
+    private Quaternion closedRot, closedRot2;
+    private float progress;
+    private Coroutine moving;
 
     void Awake()
     {
         if (door == null) door = transform;
         closedPos = door.localPosition;
         closedRot = door.localRotation;
+
         if (secondDoor != null)
         {
             closedPos2 = secondDoor.localPosition;
             closedRot2 = secondDoor.localRotation;
         }
-        if (startOpen) { IsOpen = true; progress = 1f; Apply(1f); }
+
+        if (startOpen)
+        {
+            IsOpen = true;
+            progress = 1f;
+            Apply(1f);
+        }
     }
 
     [ContextMenu("Open")]
@@ -61,10 +59,12 @@ public class LegionDoor : MonoBehaviour
 
     void MoveTo(bool open)
     {
-        if (IsOpen == open && moving == null) return;
+        if (IsOpen == open) return;
         IsOpen = open;
+
         var clip = open ? openSound : closeSound;
         if (clip != null) AudioSource.PlayClipAtPoint(clip, door.position, volume);
+
         if (moving != null) StopCoroutine(moving);
         moving = StartCoroutine(Animate(open ? 1f : 0f));
     }

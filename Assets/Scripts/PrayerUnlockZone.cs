@@ -1,7 +1,5 @@
 using UnityEngine;
 
-// Put this on a trigger at the entrance to town.
-// The first time the player walks through, he learns the Our Father (PrayerSystem.UnlockOurFather).
 [RequireComponent(typeof(Collider))]
 public class PrayerUnlockZone : MonoBehaviour
 {
@@ -16,14 +14,14 @@ public class PrayerUnlockZone : MonoBehaviour
     {
         if (!other.CompareTag(playerTag)) return;
 
-        PrayerSystem prayer = other.GetComponentInParent<PrayerSystem>();
+        var prayer = other.GetComponentInParent<PrayerSystem>();
         if (prayer == null)
         {
             Debug.LogWarning("PrayerUnlockZone: the player has no PrayerSystem component.", this);
             return;
         }
 
-        if (!prayer.UnlockOurFather()) return;   // already known
+        if (!prayer.UnlockOurFather()) return;
 
         if (unlockSound != null) AudioSource.PlayClipAtPoint(unlockSound, other.transform.position, 0.9f);
         if (unlockVFX != null)

@@ -2,10 +2,6 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// Put this on PlayerArmature (next to PlayerHealth).
-// The knight starts knowing no prayers. A PrayerUnlockZone at the edge of town teaches him the Our Father.
-// Then: hold F while standing still to recite it line by line. Each finished petition gives its blessing.
-// Letting go of F, moving, or getting hit breaks the prayer, so pick a safe moment.
 public class PrayerSystem : MonoBehaviour
 {
     [Serializable]
@@ -17,6 +13,9 @@ public class PrayerSystem : MonoBehaviour
         [Tooltip("Demons nearby (tag \"Demon\") are told to flee when this line is finished.")]
         public bool scareDemons;
     }
+
+    [Header("Input")]
+    [SerializeField] private Key prayKey = Key.R;
 
     [Header("Progression")]
     [Tooltip("Off at the start of the game. The town's PrayerUnlockZone turns it on.")]
@@ -48,6 +47,8 @@ public class PrayerSystem : MonoBehaviour
     public bool KnowsOurFather => knowsOurFather;
     public bool IsPraying => praying;
 
+    private static readonly Color Gold = new Color(0.95f, 0.8f, 0.4f);
+
     private PlayerHealth health;
     private CharacterController controller;
     private bool praying;
@@ -58,7 +59,8 @@ public class PrayerSystem : MonoBehaviour
     private float bigUntil;
     private string flash;
     private float flashUntil;
-    private Texture2D white;
+
+    private GUIStyle titleStyle, bodyStyle, lineStyle, counterStyle, flashStyle;
 
     void Awake()
     {
@@ -77,39 +79,43 @@ public class PrayerSystem : MonoBehaviour
         praying = false;
     }
 
-    // Called by PrayerUnlockZone. Returns true the first time only.
     public bool UnlockOurFather()
     {
         if (knowsOurFather) return false;
         knowsOurFather = true;
         bigTitle = "You have learned the Our Father";
-        bigBody = "Hold F to pray. Stand still and stay safe: moving or getting hit breaks the prayer.";
+        bigBody = $"Hold {prayKey} to pray. Stand still and stay safe: moving or getting hit breaks the prayer.";
         bigUntil = Time.time + 6f;
         return true;
     }
 
     void Update()
     {
-        if (Time.timeScale == 0f) return;   // paused
+        if (Time.timeScale == 0f || NPCChat.IsChatting) return;
         Keyboard kb = Keyboard.current;
         if (kb == null) return;
 
         if (!praying)
         {
-            if (!kb.rKey.wasPressedThisFrame) return;
-            if (!knowsOurFather) { Flash("You don't know any prayers yet.", 2f); return; }
-            if (IsMoving()) { Flash("Stand still to pray.", 1.5f); return; }
-            praying = true;
-            lineIndex = 0;
-            lineTimer = 0f;
+            if (kb[prayKey].wasPressedThisFrame) TryStartPraying();
             return;
         }
 
-        if (!kb.rKey.isPressed) { Break("Prayer stopped."); return; }
+        if (!kb[prayKey].isPressed) { Break("Prayer stopped."); return; }
         if (IsMoving()) { Break("Prayer broken: you moved."); return; }
 
         lineTimer += Time.deltaTime;
         if (lineTimer >= secondsPerLine) CompleteLine();
+    }
+
+    void TryStartPraying()
+    {
+        if (!knowsOurFather) { Flash("You don't know any prayers yet.", 2f); return; }
+        if (IsMoving()) { Flash("Stand still to pray.", 1.5f); return; }
+
+        praying = true;
+        lineIndex = 0;
+        lineTimer = 0f;
     }
 
     bool IsMoving()
@@ -135,20 +141,21 @@ public class PrayerSystem : MonoBehaviour
         lineIndex++;
         lineTimer = 0f;
 
-        if (lineIndex >= ourFather.Length)
-        {
-            praying = false;
-            Flash("Amen.", 2f);
-            if (amenSound != null) AudioSource.PlayClipAtPoint(amenSound, transform.position, 0.8f);
-            if (blessingVFX != null) Destroy(Instantiate(blessingVFX, transform.position, Quaternion.identity), 4f);
-        }
+        if (lineIndex >= ourFather.Length) FinishPrayer();
+    }
+
+    void FinishPrayer()
+    {
+        praying = false;
+        Flash("Amen.", 2f);
+        if (amenSound != null) AudioSource.PlayClipAtPoint(amenSound, transform.position, 0.8f);
+        if (blessingVFX != null) Destroy(Instantiate(blessingVFX, transform.position, Quaternion.identity), 4f);
     }
 
     void ScareDemons()
     {
-        // Each demon script can have a  void Flee(Vector3 fromPosition)  method; this calls it.
         foreach (Collider hit in Physics.OverlapSphere(transform.position, scareRadius))
-            if (hit.gameObject.tag == "Demon")
+            if (hit.CompareTag("Demon"))
                 hit.SendMessageUpwards("Flee", transform.position, SendMessageOptions.DontRequireReceiver);
     }
 
@@ -169,47 +176,49 @@ public class PrayerSystem : MonoBehaviour
         flashUntil = Time.time + seconds;
     }
 
-    // ---------------- On-screen text ----------------
     void OnGUI()
     {
-        if (white == null) white = Texture2D.whiteTexture;
+        if (titleStyle == null) BuildStyles();
+
         float w = Mathf.Min(900f, Screen.width - 40f);
         float x = (Screen.width - w) / 2f;
 
-        // "You have learned..." announcement
         if (Time.time < bigUntil)
         {
-            var title = Style(30, FontStyle.Bold, new Color(0.95f, 0.8f, 0.4f));
-            var body = Style(20, FontStyle.Normal, Color.white);
             Rect r = new Rect(x, Screen.height * 0.18f, w, 110);
             Box(r, 0.7f);
-            GUI.Label(new Rect(r.x, r.y + 12, r.width, 40), bigTitle, title);
-            GUI.Label(new Rect(r.x + 20, r.y + 55, r.width - 40, 50), bigBody, body);
+            GUI.Label(new Rect(r.x, r.y + 12, r.width, 40), bigTitle, titleStyle);
+            GUI.Label(new Rect(r.x + 20, r.y + 55, r.width - 40, 50), bigBody, bodyStyle);
         }
 
-        // The prayer line being recited, with a progress bar
         if (praying)
         {
             Rect r = new Rect(x, Screen.height * 0.70f, w, 100);
             Box(r, 0.6f);
-            GUI.Label(new Rect(r.x + 20, r.y + 10, r.width - 40, 60), ourFather[lineIndex].text,
-                Style(24, FontStyle.Italic, Color.white));
+            GUI.Label(new Rect(r.x + 20, r.y + 10, r.width - 40, 60), ourFather[lineIndex].text, lineStyle);
 
             Rect bar = new Rect(r.x + 40, r.y + 75, r.width - 80, 8);
             Color old = GUI.color;
             GUI.color = new Color(1f, 1f, 1f, 0.2f);
-            GUI.DrawTexture(bar, white);
-            GUI.color = new Color(0.95f, 0.8f, 0.4f);
-            GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * (lineTimer / secondsPerLine), bar.height), white);
+            GUI.DrawTexture(bar, Texture2D.whiteTexture);
+            GUI.color = Gold;
+            GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * (lineTimer / secondsPerLine), bar.height), Texture2D.whiteTexture);
             GUI.color = old;
 
-            GUI.Label(new Rect(r.x, r.y + r.height + 4, r.width, 24),
-                $"{lineIndex + 1}/{ourFather.Length}", Style(16, FontStyle.Normal, new Color(1f, 1f, 1f, 0.7f)));
+            GUI.Label(new Rect(r.x, r.y + r.height + 4, r.width, 24), $"{lineIndex + 1}/{ourFather.Length}", counterStyle);
         }
 
-        // Small messages ("+15 health", "Prayer broken", ...)
         if (Time.time < flashUntil && !string.IsNullOrEmpty(flash))
-            GUI.Label(new Rect(x, Screen.height * 0.62f, w, 30), flash, Style(20, FontStyle.Bold, Color.white));
+            GUI.Label(new Rect(x, Screen.height * 0.62f, w, 30), flash, flashStyle);
+    }
+
+    void BuildStyles()
+    {
+        titleStyle = Style(30, FontStyle.Bold, Gold);
+        bodyStyle = Style(20, FontStyle.Normal, Color.white);
+        lineStyle = Style(24, FontStyle.Italic, Color.white);
+        counterStyle = Style(16, FontStyle.Normal, new Color(1f, 1f, 1f, 0.7f));
+        flashStyle = Style(20, FontStyle.Bold, Color.white);
     }
 
     static GUIStyle Style(int size, FontStyle fontStyle, Color color)
@@ -225,11 +234,11 @@ public class PrayerSystem : MonoBehaviour
         return s;
     }
 
-    void Box(Rect r, float alpha)
+    static void Box(Rect r, float alpha)
     {
         Color old = GUI.color;
         GUI.color = new Color(0f, 0f, 0f, alpha);
-        GUI.DrawTexture(r, white);
+        GUI.DrawTexture(r, Texture2D.whiteTexture);
         GUI.color = old;
     }
 }

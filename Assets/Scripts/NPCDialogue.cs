@@ -4,12 +4,6 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-// Click-through NPC dialogue.
-// Put this on a child of the NPC (e.g. "TalkZone") that has a Sphere Collider set to Is Trigger.
-// Walk into the zone → "Press E to talk" → E starts the talk.
-// E, Enter or Left Click shows the next line (or finishes the current one if it's still typing).
-// While talking, the player can't move, look, swing or throw.
-// The dialogue box builds itself, so no Canvas setup is needed.
 [RequireComponent(typeof(Collider))]
 public class NPCDialogue : MonoBehaviour
 {
@@ -36,13 +30,14 @@ public class NPCDialogue : MonoBehaviour
     };
 
     [Header("Feel")]
+    [SerializeField] private Key interactKey = Key.E;
     [Tooltip("How fast the text types out. 0 = show the whole line at once.")]
     [SerializeField] private float lettersPerSecond = 45f;
     [SerializeField] private AudioClip lineSound;
     [SerializeField] private string playerTag = "Player";
     [Tooltip("Scripts on the player that get switched off while talking.")]
     [SerializeField] private string[] freezeOnPlayer =
-        { "ThirdPersonController", "PlayerSwordAttack", "RockThrower", "HolyWaterThrower" };
+        { "ThirdPersonController", "PlayerSwordAttack", "RockThrower", "HolyWaterThrower", "PlayerDodge", "PrayerSystem" };
 
     private GameObject player;
     private bool inRange, talking, typing;
@@ -50,9 +45,8 @@ public class NPCDialogue : MonoBehaviour
     private Coroutine typeRoutine;
     private readonly List<Behaviour> frozen = new List<Behaviour>();
 
-    // UI
     private GameObject canvasObj, box, prompt;
-    private Text nameText, bodyText, hintText, promptText;
+    private Text nameText, bodyText, hintText;
 
     void Reset() => GetComponent<Collider>().isTrigger = true;
 
@@ -78,7 +72,6 @@ public class NPCDialogue : MonoBehaviour
 
     void Update()
     {
-        // Paused (pause menu sets timeScale to 0): hide the prompt and ignore keys.
         if (Time.timeScale == 0f)
         {
             prompt.SetActive(false);
@@ -87,7 +80,7 @@ public class NPCDialogue : MonoBehaviour
 
         Keyboard kb = Keyboard.current;
         Mouse mouse = Mouse.current;
-        bool interact = kb != null && kb.eKey.wasPressedThisFrame;
+        bool interact = kb != null && kb[interactKey].wasPressedThisFrame;
 
         if (!talking)
         {
@@ -104,10 +97,10 @@ public class NPCDialogue : MonoBehaviour
         if (advance) Next();
     }
 
-    // ---------------- Dialogue flow ----------------
     void StartDialogue()
     {
         if (lines == null || lines.Length == 0 || player == null) return;
+
         talking = true;
         index = 0;
         prompt.SetActive(false);
@@ -121,10 +114,7 @@ public class NPCDialogue : MonoBehaviour
     {
         if (typing)
         {
-            // First press finishes the line that's typing out
-            if (typeRoutine != null) StopCoroutine(typeRoutine);
-            bodyText.text = lines[index];
-            typing = false;
+            FinishTyping();
             return;
         }
 
@@ -136,7 +126,7 @@ public class NPCDialogue : MonoBehaviour
     void ShowLine()
     {
         bool last = index == lines.Length - 1;
-        hintText.text = $"{index + 1}/{lines.Length}    E or Click to {(last ? "finish" : "continue")}";
+        hintText.text = $"{index + 1}/{lines.Length}    {interactKey} or Click to {(last ? "finish" : "continue")}";
         if (lineSound != null) AudioSource.PlayClipAtPoint(lineSound, npcRoot.position, 0.7f);
 
         if (typeRoutine != null) StopCoroutine(typeRoutine);
@@ -164,39 +154,42 @@ public class NPCDialogue : MonoBehaviour
         typing = false;
     }
 
+    void FinishTyping()
+    {
+        if (typeRoutine != null) StopCoroutine(typeRoutine);
+        bodyText.text = lines[index];
+        typing = false;
+    }
+
     void EndDialogue()
     {
         if (typeRoutine != null) StopCoroutine(typeRoutine);
         typing = false;
         talking = false;
         box.SetActive(false);
+
         if (isActiveAndEnabled) StartCoroutine(UnfreezeNextFrame());
         else Unfreeze();
     }
 
-    // ---------------- Player freeze ----------------
     void Freeze()
     {
         frozen.Clear();
         foreach (string scriptName in freezeOnPlayer)
         {
             var b = player.GetComponent(scriptName) as Behaviour;
-            if (b != null && b.enabled)
-            {
-                b.enabled = false;
-                frozen.Add(b);
-            }
+            if (b == null || !b.enabled) continue;
+            b.enabled = false;
+            frozen.Add(b);
         }
 
-        // Stop the run animation so he doesn't jog on the spot
         Animator anim = player.GetComponent<Animator>();
-        if (anim != null)
-            foreach (AnimatorControllerParameter p in anim.parameters)
-                if (p.name == "Speed" && p.type == AnimatorControllerParameterType.Float)
-                    anim.SetFloat("Speed", 0f);
+        if (anim == null) return;
+        foreach (AnimatorControllerParameter p in anim.parameters)
+            if (p.name == "Speed" && p.type == AnimatorControllerParameterType.Float)
+                anim.SetFloat("Speed", 0f);
     }
 
-    // Wait one frame so the click that closes the dialogue doesn't also swing the sword
     IEnumerator UnfreezeNextFrame()
     {
         yield return null;
@@ -235,7 +228,6 @@ public class NPCDialogue : MonoBehaviour
         npcRoot.rotation = Quaternion.Slerp(npcRoot.rotation, Quaternion.LookRotation(dir), 6f * Time.deltaTime);
     }
 
-    // ---------------- UI (built in code) ----------------
     void BuildUI()
     {
         canvasObj = new GameObject($"DialogueUI ({speakerName})", typeof(Canvas), typeof(CanvasScaler));
@@ -249,7 +241,6 @@ public class NPCDialogue : MonoBehaviour
 
         Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
-        // Dialogue box along the bottom of the screen
         box = Panel(canvasObj.transform, "DialogueBox", new Vector2(0.5f, 0f), new Vector2(0f, 40f),
             new Vector2(1100f, 240f), new Color(0.07f, 0.06f, 0.05f, 0.9f));
         nameText = Label(box.transform, "Name", font, 32, FontStyle.Bold, TextAnchor.UpperLeft,
@@ -260,12 +251,11 @@ public class NPCDialogue : MonoBehaviour
             new Color(0.75f, 0.75f, 0.75f), new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(30f, 12f), new Vector2(-30f, 45f));
         box.SetActive(false);
 
-        // "Press E to talk" prompt
         prompt = Panel(canvasObj.transform, "TalkPrompt", new Vector2(0.5f, 0.22f), Vector2.zero,
             new Vector2(460f, 56f), new Color(0f, 0f, 0f, 0.6f));
-        promptText = Label(prompt.transform, "Text", font, 24, FontStyle.Normal, TextAnchor.MiddleCenter,
+        var promptText = Label(prompt.transform, "Text", font, 24, FontStyle.Normal, TextAnchor.MiddleCenter,
             Color.white, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-        promptText.text = $"Press E to talk to {speakerName}";
+        promptText.text = $"Press {interactKey} to talk to {speakerName}";
         prompt.SetActive(false);
     }
 
