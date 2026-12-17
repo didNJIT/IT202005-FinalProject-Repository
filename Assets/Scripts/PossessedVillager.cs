@@ -12,9 +12,7 @@ public class PossessedVillager : MonoBehaviour, IDamageable
     [SerializeField] private float maxHealth = 60f;
 
     [Header("Senses")]
-    [Tooltip("He notices the knight within this distance.")]
     [SerializeField] private float detectRange = 12f;
-    [Tooltip("He gives up the chase beyond this distance and goes back to his spot.")]
     [SerializeField] private float loseRange = 22f;
     [SerializeField] private string playerTag = "Player";
 
@@ -27,27 +25,18 @@ public class PossessedVillager : MonoBehaviour, IDamageable
     [SerializeField] private float attackDamage = 10f;
     [Tooltip("Seconds between attacks.")]
     [SerializeField] private float attackCooldown = 1.6f;
-    [Tooltip("Delay between starting the swing and the hit landing (time for the player to dodge).")]
     [SerializeField] private float attackWindup = 0.45f;
 
     [Header("When freed")]
-    [Tooltip("Where he walks after being freed. Leave empty to use the object named in Home Point Name.")]
     [SerializeField] private Transform homePoint;
-    [Tooltip("Used when Home Point is empty: the name of an object in the scene to walk to.")]
     [SerializeField] private string homePointName = "town square";
-    [Tooltip("Disappear once he reaches home (or after Despawn Timeout). Off = he stays in town.")]
     [SerializeField] private bool despawnWhenHome = true;
-    [Tooltip("If he can't reach home (blocked path), he disappears after this many seconds anyway.")]
     [SerializeField] private float despawnTimeout = 40f;
-    [Tooltip("Optional: an effect spawned where he disappears (e.g. a holy light burst).")]
     [SerializeField] private GameObject despawnEffect;
-    [Tooltip("His normal (un-possessed) material. Leave empty to keep the grey one.")]
     [SerializeField] private Material freedMaterial;
-    [Tooltip("Optional: an NPCChat on him, left disabled, that switches on once he's freed.")]
     [SerializeField] private NPCChat chatWhenFreed;
 
     [Header("Lines (shown on screen, optional)")]
-    [Tooltip("Optional on-screen text (e.g. a copy of InteractPrompt). Start it inactive.")]
     [SerializeField] private TMP_Text messageText;
     [SerializeField] private float messageSeconds = 2.5f;
     [SerializeField] private string[] taunts =
@@ -74,7 +63,6 @@ public class PossessedVillager : MonoBehaviour, IDamageable
     [SerializeField] private string speedParameter = "Speed";
     [SerializeField] private string motionSpeedParameter = "MotionSpeed";
     [SerializeField] private string groundedParameter = "Grounded";
-    [Tooltip("Trigger for an attack animation, if his controller has one. Leave empty if not.")]
     [SerializeField] private string attackTrigger = "Attack";
 
     public State CurrentState { get; private set; } = State.Idle;

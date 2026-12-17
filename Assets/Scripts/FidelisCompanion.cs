@@ -8,55 +8,38 @@ using UnityEngine.InputSystem;
 public class FidelisCompanion : MonoBehaviour
 {
     [Header("Following")]
-    [Tooltip("Who to follow. Leave empty to find the object tagged Player.")]
     [SerializeField] private Transform player;
     [SerializeField] private string playerTag = "Player";
-    [Tooltip("How close he stays (meters). He stops walking inside this distance.")]
     [SerializeField] private float followDistance = 2.5f;
     [SerializeField] private float walkSpeed = 3.5f;
-    [Tooltip("Farther than this, he runs to catch up.")]
     [SerializeField] private float runDistance = 8f;
     [SerializeField] private float runSpeed = 7f;
-    [Tooltip("Farther than this (stuck or left behind), he reappears near you.")]
     [SerializeField] private float teleportDistance = 30f;
 
     [Header("Petting (press E near him)")]
     [SerializeField] private Key interactKey = Key.E;
-    [Tooltip("How close you must be to pet him (meters). A bit more than Follow Distance.")]
     [SerializeField] private float petDistance = 3.2f;
-    [Tooltip("You must be facing him within this angle, so E still works on NPCs and fountains.")]
     [SerializeField] private float petFacingAngle = 50f;
-    [Tooltip("Optional: on-screen text for \"Press E to pet Fidelis\" and his reactions. Start it inactive.")]
     [SerializeField] private TMP_Text fidelisText;
     [SerializeField] private string promptText = "Press E to pet Fidelis";
     [SerializeField] private float messageSeconds = 2.5f;
-    [Tooltip("Optional: a happy bark when petted.")]
     [SerializeField] private AudioClip barkSound;
     [Range(0f, 1f)] [SerializeField] private float barkVolume = 0.8f;
-    [Tooltip("Optional: Animator trigger to play when petted (e.g. a sit or tail-wag). Leave empty if none.")]
     [SerializeField] private string petTrigger = "";
 
     [Header("Holy water gift")]
-    [Tooltip("Seconds it takes him to find another flask.")]
     [SerializeField] private float giftInterval = 60f;
     [SerializeField] private int flasksPerGift = 1;
-    [Tooltip("Off: you collect the flask by petting him. On: he gives it to you by himself.")]
     [SerializeField] private bool autoGift = false;
 
     [Header("Animation (fill in what your dog's Animator uses)")]
     [SerializeField] private Animator animator;
-    [Tooltip("Float parameter set to his current speed (leave empty if your Animator has none).")]
     [SerializeField] private string speedParameter = "";
-    [Tooltip("Bool parameter set true while moving (leave empty if your Animator has none).")]
     [SerializeField] private string movingBoolParameter = "";
-    [Tooltip("If the Animator has no parameters: state names to play directly.")]
     [SerializeField] private string idleStateName = "Idle";
     [SerializeField] private string walkStateName = "Walk";
-    [Tooltip("Played when he's running to catch up. Leave empty to use the walk state.")]
     [SerializeField] private string runStateName = "Run";
-    [Tooltip("Played when you pet him (e.g. a howl or sit). Leave empty for none.")]
     [SerializeField] private string petStateName = "";
-    [Tooltip("How long the pet animation plays before he goes back to following.")]
     [SerializeField] private float petAnimSeconds = 2f;
 
     public float SecondsUntilGift => Mathf.Max(0f, nextGiftTime - Time.time);

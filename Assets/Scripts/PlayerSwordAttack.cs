@@ -6,24 +6,17 @@ using UnityEngine.InputSystem;
 public class PlayerSwordAttack : MonoBehaviour
 {
     [Header("Animation")]
-    [Tooltip("Name of the Trigger parameter in the Animator.")]
+    
     [SerializeField] private string attackTrigger = "Attack";
-
     [Header("Timing")]
-    [Tooltip("Seconds between swings.")]
     [SerializeField] private float cooldown = 0.6f;
-    [Tooltip("Seconds after clicking before the blade 'lands'. Match this to the animation.")]
     [SerializeField] private float hitDelay = 0.3f;
 
     [Header("Hit area")]
     [SerializeField] private float damage = 25f;
-    [Tooltip("How far in front of the knight the hit area sits.")]
     [SerializeField] private float reach = 1.2f;
-    [Tooltip("Size of the hit area.")]
     [SerializeField] private float hitRadius = 1.0f;
-    [Tooltip("Height of the hit area (about chest height).")]
     [SerializeField] private float hitHeight = 1.0f;
-    [Tooltip("Small shove on anything with a Rigidbody.")]
     [SerializeField] private float knockback = 3f;
 
     [Header("Sound (optional)")]

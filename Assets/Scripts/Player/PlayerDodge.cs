@@ -10,15 +10,10 @@ public class PlayerDodge : MonoBehaviour
     [SerializeField] private Key dodgeKey = Key.Z;
 
     [Header("Dodge")]
-    [Tooltip("How far one dodge carries the knight, in meters.")]
     [SerializeField] private float dodgeDistance = 4f;
-    [Tooltip("How long the push lasts, in seconds. Shorter = snappier.")]
     [SerializeField] private float dodgeDuration = 0.45f;
-    [Tooltip("Height of the hop, in meters. Lower = quicker, more like a dive than a jump.")]
     [SerializeField] private float hopHeight = 0.5f;
-    [Tooltip("Seconds before you can dodge again.")]
     [SerializeField] private float cooldown = 0.8f;
-    [Tooltip("Seconds of invulnerability from the start of the dodge (enemy hits are ignored).")]
     [SerializeField] private float invulnerableTime = 0.35f;
 
     [Header("Sound (optional)")]

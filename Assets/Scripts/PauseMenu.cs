@@ -7,21 +7,16 @@ using StarterAssets;
 public class PauseMenu : MonoBehaviour
 {
     [Header("UI")]
-    [Tooltip("The panel that shows when paused.")]
     [SerializeField] private GameObject pausePanel;
     [SerializeField] private Slider sensitivitySlider;
-    [Tooltip("Optional: text that shows the current sensitivity number.")]
     [SerializeField] private TMP_Text sensitivityValueText;
 
     [Header("Player")]
-    [Tooltip("PlayerArmature")]
     [SerializeField] private ThirdPersonController playerController;
-    [Tooltip("PlayerArmature")]
     [SerializeField] private StarterAssetsInputs playerInputs;
 
     [Header("Keys")]
     [SerializeField] private Key pauseKey = Key.Escape;
-    [Tooltip("Backup key, because web browsers use Escape to release the mouse.")]
     [SerializeField] private Key alternatePauseKey = Key.P;
 
     [Header("Sensitivity")]

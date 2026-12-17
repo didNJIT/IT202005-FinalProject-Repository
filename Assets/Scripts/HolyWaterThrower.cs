@@ -7,14 +7,10 @@ public class HolyWaterThrower : MonoBehaviour, IHolyWaterReceiver
     [SerializeField] private Key throwKey = Key.Q;
 
     [Header("Prefab & aiming")]
-    [Tooltip("The HolyWaterFlask prefab (needs a Rigidbody + HolyWaterFlask script).")]
     [SerializeField] private Rigidbody flaskPrefab;
-    [Tooltip("Where the flask spawns from. PlayerCameraRoot works well (shoulder height).")]
     [SerializeField] private Transform throwPoint;
-    [Tooltip("The player's own collider, so the flask doesn't shatter on the knight.")]
     [SerializeField] private Collider ownerCollider;
     [SerializeField] private Camera cam;
-    [Tooltip("Layers the crosshair can aim at. Leave as Everything to start.")]
     [SerializeField] private LayerMask aimMask = ~0;
     [SerializeField] private float maxAimDistance = 60f;
 

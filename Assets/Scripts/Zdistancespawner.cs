@@ -4,11 +4,8 @@ using UnityEngine.InputSystem;
 public class ZDistanceSpawner : MonoBehaviour
 {
     [SerializeField] private GameObject prefab;
-    [Tooltip("How far in front of the camera to spawn.")]
     [SerializeField] private float zDistance = 5f;
-    [Tooltip("Leave empty to use the main camera.")]
     [SerializeField] private Camera cam;
-    [Tooltip("Seconds before it despawns (0 = never).")]
     [SerializeField] private float lifetime = 5f;
 
     void Awake()

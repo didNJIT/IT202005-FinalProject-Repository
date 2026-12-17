@@ -5,7 +5,6 @@ public class PrayerUnlockZone : MonoBehaviour
 {
     [SerializeField] private string playerTag = "Player";
     [SerializeField] private AudioClip unlockSound;
-    [Tooltip("Optional glow effect played on the player when he learns the prayer.")]
     [SerializeField] private GameObject unlockVFX;
 
     void Reset() => GetComponent<Collider>().isTrigger = true;

@@ -10,8 +10,6 @@ public class NPCChat : MonoBehaviour
 {
     [Header("Character")]
     [SerializeField] private string npcName = "Father Anselm";
-    [Tooltip("Who this NPC is, written as if finishing the sentence 'You are <name>, ...'. " +
-             "The world lore and the rules for staying in character are added automatically.")]
     [TextArea(4, 12)]
     [SerializeField] private string characterDescription =
         "the old priest of the village church. You sent the knight on his quest to drive the demon Legion " +
@@ -19,7 +17,6 @@ public class NPCChat : MonoBehaviour
         "You hear confessions with mercy, and when it fits you give a small penance or a blessing.";
     [TextArea(2, 4)]
     [SerializeField] private string greeting = "Ah, my son. Sit a moment. What weighs on your heart?";
-    [Tooltip("Shown when the AI can't be reached.")]
     [SerializeField] private string[] fallbackLines =
     {
         "Forgive me, these old ears failed me. Say it once more?",
@@ -28,62 +25,36 @@ public class NPCChat : MonoBehaviour
     };
 
     [Header("AI")]
-    [Tooltip("Off = always use the scripted fallback lines (handy for testing or for a grader with no internet).")]
     [SerializeField] private bool useAI = true;
     [SerializeField] private LLMProvider provider = LLMProvider.Gemini;
-    [Tooltip("Only for Provider = Gemini Proxy: your Cloudflare Worker URL, e.g. https://deliverance-npc.yourname.workers.dev " +
-             "(the Worker holds the key and fixes the model, so this works in web builds).")]
     [SerializeField] private string proxyUrl = "";
-    [Tooltip("Free-tier Gemini model. Change it here if Google renames or retires it.")]
     [SerializeField] private string geminiModel = "gemini-3.8-flash";
-    [Tooltip("Cheap, fast OpenAI model (needs paid credits).")]
-    [SerializeField] private string openAIModel = "gpt-5.4-nano";
-    [Tooltip("Cheap, fast Claude model.")]
-    [SerializeField] private string claudeModel = "claude-haiku-5-5";
-    [Tooltip("Upper limit on reply length. Keep it generous: some models spend part of it thinking. " +
-             "The rules already ask for 1 to 3 sentences.")]
     [SerializeField] private int maxReplyTokens = 800;
     [SerializeField] private int requestTimeoutSeconds = 20;
-    [Tooltip("How many past lines are sent with each message. Fewer = cheaper.")]
     [SerializeField] private int maxHistoryMessages = 12;
     [SerializeField] private int maxPlayerCharacters = 200;
-    [Tooltip("Remember the conversation when the player walks away and comes back.")]
     [SerializeField] private bool rememberBetweenVisits = true;
-    [Tooltip("In the Unity Editor only: when the AI fails, show the reason in red under the fallback line. " +
-             "Never shows in a built game.")]
     [SerializeField] private bool showErrorsInEditor = true;
 
     [Header("Talking range")]
     [SerializeField] private string playerTag = "Player";
     [SerializeField] private float talkDistance = 2.5f;
     [SerializeField] private Key interactKey = Key.E;
-    [Tooltip("Leaves the conversation. Tab by default, because Escape exits fullscreen / mouse lock in web builds.")]
     [SerializeField] private Key closeKey = Key.Tab;
-    [Tooltip("Turn the NPC to face the player when the chat opens.")]
     [SerializeField] private bool facePlayer = true;
 
     [Header("UI (drag in from your Canvas; several NPCs can share these)")]
-    [Tooltip("Small label like 'Press E to talk'. Its text is set to 'Press E to talk to <name>'. Start it inactive.")]
     [SerializeField] private GameObject interactPrompt;
-    [Tooltip("The whole chat window. Start it inactive.")]
     [SerializeField] private GameObject chatPanel;
-    [Tooltip("Where the NPC's words appear.")]
     [SerializeField] private TMP_Text npcText;
-    [Tooltip("Optional: shows what the player last said.")]
     [SerializeField] private TMP_Text playerLastLineText;
-    [Tooltip("Single Line input field. Enter sends.")]
     [SerializeField] private TMP_InputField playerInput;
-    [Tooltip("Optional Send button.")]
     [SerializeField] private Button sendButton;
-    [Tooltip("Small hint shown in the chat box. Leave empty: it finds (or creates) a \"LeaveHint\" text inside the Chat Panel.")]
     [SerializeField] private TMP_Text leaveHint;
-    [Tooltip("{key} is replaced with the Close Key.")]
     [SerializeField] private string leaveHintText = "Press {key} to stop talking";
 
     [Header("Player")]
-    [Tooltip("Scripts to switch off while typing, e.g. ThirdPersonController, PlayerSwordAttack, PauseMenu.")]
     [SerializeField] private Behaviour[] disableWhileChatting;
-    [Tooltip("Optional: the player's Animator, so the run animation stops during the chat.")]
     [SerializeField] private Animator playerAnimator;
 
     private static NPCChat activeChat;
@@ -343,29 +314,23 @@ public class NPCChat : MonoBehaviour
             StartCoroutine(FallbackAfterDelay(id, null));
             return;
         }
-        if (provider != LLMProvider.GeminiProxy && LLMClient.GetApiKey(provider) == null)
+        LLMProvider gemini = GeminiProvider;
+        if (gemini == LLMProvider.Gemini && LLMClient.GetApiKey(gemini) == null)
         {
-            StartCoroutine(FallbackAfterDelay(id, $"No API key for {provider}. {LLMClient.LastKeyProblem}"));
+            StartCoroutine(FallbackAfterDelay(id, $"No API key for Gemini. {LLMClient.LastKeyProblem}"));
             return;
         }
 
         StartCoroutine(LLMClient.SendChat(
-            provider, CurrentModel(), BuildSystemPrompt(), history,
+            gemini, geminiModel, BuildSystemPrompt(), history,
             maxReplyTokens, requestTimeoutSeconds,
             reply => OnReply(id, reply),
             reason => OnError(id, reason),
             proxyUrl));
     }
 
-    string CurrentModel()
-    {
-        switch (provider)
-        {
-            case LLMProvider.OpenAI: return openAIModel;
-            case LLMProvider.Claude: return claudeModel;
-            default: return geminiModel;
-        }
-    }
+    LLMProvider GeminiProvider =>
+        provider == LLMProvider.GeminiProxy ? LLMProvider.GeminiProxy : LLMProvider.Gemini;
 
     void OnReply(int id, string reply)
     {

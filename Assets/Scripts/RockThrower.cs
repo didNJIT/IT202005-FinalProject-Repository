@@ -9,21 +9,16 @@ public class RockThrower : MonoBehaviour
     [Header("Rock")]
     [SerializeField] private GameObject rockPrefab;
     [SerializeField] private float rockScale = 0.4f;
-    [Tooltip("Seconds before a thrown rock is removed.")]
     [SerializeField] private float lifetime = 8f;
 
     [Header("Throw")]
     [SerializeField] private float throwSpeed = 20f;
-    [Tooltip("Extra lift so the rock arcs.")]
     [SerializeField] private float upwardArc = 0.15f;
     [SerializeField] private float spinAmount = 5f;
-    [Tooltip("Seconds between throws.")]
     [SerializeField] private float cooldown = 0.4f;
-    [Tooltip("Where the rock appears, relative to the knight: X = right, Y = up, Z = forward.")]
     [SerializeField] private Vector3 spawnOffset = new Vector3(0f, 1.6f, 1.2f);
 
     [Header("References")]
-    [Tooltip("Leave empty to use the main camera.")]
     [SerializeField] private Camera cam;
 
     private float nextThrowTime;

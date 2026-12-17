@@ -134,7 +134,7 @@ public static class ChatUILayout
 
     static T Find<T>(string objectName) where T : Component
     {
-        foreach (var c in Object.FindObjectsByType<T>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        foreach (var c in Object.FindObjectsByType<T>(FindObjectsInactive.Include))
             if (c.gameObject.name == objectName) return c;
         return null;
     }

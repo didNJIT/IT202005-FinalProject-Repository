@@ -7,15 +7,10 @@ public class LegionDoor : MonoBehaviour
 
     [Header("Movement")]
     [SerializeField] private Motion motion = Motion.SlideUp;
-    [Tooltip("The part that moves. Leave empty to move this object.")]
     [SerializeField] private Transform door;
-    [Tooltip("Optional second door for double gates (swings the opposite way).")]
     [SerializeField] private Transform secondDoor;
-    [Tooltip("SlideUp: how far it rises, in meters.")]
     [SerializeField] private float slideHeight = 4f;
-    [Tooltip("Swing: how far each door turns, in degrees. Flip the sign to swing the other way.")]
     [SerializeField] private float swingAngle = 90f;
-    [Tooltip("Seconds to fully open or close.")]
     [SerializeField] private float moveTime = 1.5f;
     [SerializeField] private bool startOpen = false;
 

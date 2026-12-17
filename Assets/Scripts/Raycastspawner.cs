@@ -4,16 +4,11 @@ using UnityEngine.InputSystem;
 public class RaycastSpawner : MonoBehaviour
 {
     [SerializeField] private GameObject prefab;
-    [Tooltip("Tick only the Ground layer.")]
     [SerializeField] private LayerMask groundMask;
     [SerializeField] private float maxDistance = 100f;
-    [Tooltip("Small extra gap above the surface.")]
     [SerializeField] private float surfaceOffset = 0.05f;
-    [Tooltip("Tilt the object to match the slope of the ground.")]
     [SerializeField] private bool alignToSlope = true;
-    [Tooltip("Leave empty to use the main camera.")]
     [SerializeField] private Camera cam;
-    [Tooltip("Seconds before it despawns (0 = never).")]
     [SerializeField] private float lifetime = 5f;
 
     void Awake()

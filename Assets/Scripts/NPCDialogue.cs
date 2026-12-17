@@ -9,7 +9,6 @@ public class NPCDialogue : MonoBehaviour
 {
     [Header("Who's talking")]
     [SerializeField] private string speakerName = "Nolant";
-    [Tooltip("The NPC's root object. It turns to face the player while talking. Leave empty to use this object's parent.")]
     [SerializeField] private Transform npcRoot;
 
     [Header("What they say (one box per line)")]
@@ -31,11 +30,9 @@ public class NPCDialogue : MonoBehaviour
 
     [Header("Feel")]
     [SerializeField] private Key interactKey = Key.E;
-    [Tooltip("How fast the text types out. 0 = show the whole line at once.")]
     [SerializeField] private float lettersPerSecond = 45f;
     [SerializeField] private AudioClip lineSound;
     [SerializeField] private string playerTag = "Player";
-    [Tooltip("Scripts on the player that get switched off while talking.")]
     [SerializeField] private string[] freezeOnPlayer =
         { "ThirdPersonController", "PlayerSwordAttack", "RockThrower", "HolyWaterThrower", "PlayerDodge", "PrayerSystem" };
 

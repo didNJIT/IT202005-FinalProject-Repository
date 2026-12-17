@@ -7,7 +7,6 @@ public class PlayerHealth : MonoBehaviour
     [Min(1f)] [SerializeField] private float maxHealth = 100f;
 
     [Header("Respawn")]
-    [Tooltip("Where the knight respawns. Leave empty to use his starting spot.")]
     [SerializeField] private Transform respawnPoint;
 
     [Header("Health Bar")]

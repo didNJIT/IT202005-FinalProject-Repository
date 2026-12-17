@@ -7,9 +7,7 @@ public class HolyWaterFlask : MonoBehaviour
     [Header("Splash")]
     [SerializeField] private float splashRadius = 3f;
     [SerializeField] private float damage = 40f;
-    [Tooltip("Objects tagged 'Demon' take damage x this. (Holy water burns demons.)")]
     [SerializeField] private float demonMultiplier = 2f;
-    [Tooltip("Damage falls off toward the edge of the splash. 0 = no falloff, 1 = edge takes 0.")]
     [Range(0f, 1f)] [SerializeField] private float falloff = 0.5f;
 
     [Header("Physics push")]
@@ -17,14 +15,12 @@ public class HolyWaterFlask : MonoBehaviour
     [SerializeField] private float upwardsModifier = 0.5f;
 
     [Header("Effects")]
-    [Tooltip("Splash particle prefab (e.g. from the NAMU Stylized Water Effect pack).")]
     [SerializeField] private GameObject splashVFX;
     [SerializeField] private float vfxLifetime = 3f;
     [SerializeField] private AudioClip shatterSound;
     [Range(0f, 1f)] [SerializeField] private float shatterVolume = 0.9f;
 
     [Header("Safety")]
-    [Tooltip("Shatter anyway after this many seconds (e.g. if it lands somewhere odd).")]
     [SerializeField] private float maxLifetime = 6f;
 
     private bool shattered;

@@ -6,26 +6,19 @@ using UnityEngine.Events;
 public class PressurePlate : MonoBehaviour
 {
     [Header("Weight")]
-    [Tooltip("Total Rigidbody mass needed to press the plate. One default rock = 1.")]
     [SerializeField] private float requiredMass = 1f;
-    [Tooltip("Optional: only objects with this tag count (e.g. \"Rock\"). Leave empty to count any Rigidbody.")]
     [SerializeField] private string requiredTag = "";
-    [Tooltip("Once pressed, stay pressed even if the rock is removed or destroyed.")]
     [SerializeField] private bool stayActivated = true;
 
     [Header("What it opens")]
-    [Tooltip("The Legion door this plate opens.")]
     [SerializeField] private LegionDoor legionDoor;
-    [Tooltip("Anything else that should happen when the plate is pressed (sounds, messages, lights...).")]
     [SerializeField] private UnityEvent onActivated;
     [SerializeField] private UnityEvent onDeactivated;
 
     [Header("Look and sound")]
-    [Tooltip("The visible plate. It sinks a little when pressed.")]
     [SerializeField] private Transform plateVisual;
     [SerializeField] private float pressDepth = 0.05f;
     [SerializeField] private float pressSpeed = 4f;
-    [Tooltip("Optional: tint the plate when pressed.")]
     [SerializeField] private Renderer plateRenderer;
     [SerializeField] private Color pressedColor = new Color(1f, 0.85f, 0.3f);
     [SerializeField] private AudioClip pressSound;
